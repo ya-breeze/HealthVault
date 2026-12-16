@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/ya-breeze/healthvault/pkg/backupapi"
@@ -191,7 +192,10 @@ func Run(ctx context.Context, logger *slog.Logger, cfg *config.Config, storage d
 	// reads uploads, so no request can create a database/photo mismatch. This
 	// is process-local; HealthVault must run one backend replica per data set.
 	sharedHandler := captureAwareHandler(r, captureBarrier)
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: sharedHandler}
+	srv := &http.Server{
+		Addr: ":" + cfg.Port, Handler: sharedHandler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	logger.Info("listening", "port", cfg.Port)
 
 	errCh := make(chan error, 1)

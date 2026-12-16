@@ -47,23 +47,23 @@ func Fetch(src string) (string, func(), error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("create temp file: %w", err)
 	}
-	cleanup := func() { os.Remove(tmp.Name()) } //nolint:errcheck
+	cleanup := func() { os.Remove(tmp.Name()) } // #nosec G104 -- Best-effort deletion of a disposable downloaded reference archive; no application data is stored here.
 
 	client := &http.Client{Timeout: 30 * time.Minute}
 	resp, err := client.Get(src) //nolint:noctx
 	if err != nil {
-		tmp.Close() //nolint:errcheck
+		tmp.Close() // #nosec G104 -- A download has already failed and this partial temporary file is discarded; preserve the download error.
 		cleanup()
 		return "", nil, fmt.Errorf("download %s: %w", src, err)
 	}
 	defer resp.Body.Close() //nolint:errcheck
 	if resp.StatusCode != http.StatusOK {
-		tmp.Close() //nolint:errcheck
+		tmp.Close() // #nosec G104 -- A download has already failed and this partial temporary file is discarded; preserve the download error.
 		cleanup()
 		return "", nil, fmt.Errorf("download %s: HTTP %d", src, resp.StatusCode)
 	}
 	if _, err := io.Copy(tmp, resp.Body); err != nil {
-		tmp.Close() //nolint:errcheck
+		tmp.Close() // #nosec G104 -- A download has already failed and this partial temporary file is discarded; preserve the download error.
 		cleanup()
 		return "", nil, fmt.Errorf("save download: %w", err)
 	}

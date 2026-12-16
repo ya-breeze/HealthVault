@@ -112,7 +112,7 @@ func (r *SetRunner) Run(ctx context.Context, _ Job) (evidence *Evidence, failure
 	if err != nil {
 		return nil, &Error{Code: "snapshot_failed"}
 	}
-	if err := os.Chmod(tmp, 0o700); err != nil {
+	if err := os.Chmod(tmp, 0o700); err != nil { // #nosec G302 -- This is a directory: owner execute permission is required to traverse the private workspace; group and other have no access.
 		_ = os.RemoveAll(tmp)
 		return nil, &Error{Code: "snapshot_failed"}
 	}
@@ -313,7 +313,7 @@ func publishArtifact(ctx context.Context, spoolDir, sourcePath, fileID string, e
 		return errors.New("backup ready marker already exists")
 	}
 
-	source, err := os.Open(sourcePath)
+	source, err := os.Open(sourcePath) // #nosec G304 -- Source is the freshly encrypted backup.age in the private capture workspace; publication verifies its size and digest.
 	if err != nil {
 		return err
 	}
@@ -381,7 +381,7 @@ func verifyPublishedArtifact(path string, expectedSize int64, expectedHash strin
 }
 
 func syncDirectory(path string) error {
-	directory, err := os.Open(path)
+	directory, err := os.Open(path) // #nosec G304 -- Only configured spool directories and their parents are opened for fsync; no HTTP path reaches this helper.
 	if err != nil {
 		return err
 	}
@@ -512,7 +512,7 @@ func onlineSQLiteBackup(ctx context.Context, source, dest string) error {
 	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
 		return errors.New("SQLite source is not a regular file")
 	}
-	file, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	file, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600) // #nosec G304 -- Destination is the fixed database.sqlite path in the private capture workspace; exclusive creation prevents replacement.
 	if err != nil {
 		return err
 	}
@@ -595,7 +595,7 @@ func photoReferences(ctx context.Context, path string) ([]string, error) {
 	defer db.Close()
 	var refs []string
 	for _, table := range []string{"food_meals", "food_calibration_samples"} {
-		rows, err := db.QueryContext(ctx, "SELECT photo_path FROM \""+table+"\" WHERE photo_path <> ''")
+		rows, err := db.QueryContext(ctx, "SELECT photo_path FROM \""+table+"\" WHERE photo_path <> ''") // #nosec G202 -- Table names come only from the two hardcoded identifiers above; no request or database value enters SQL syntax.
 		if err != nil {
 			return nil, err
 		}
@@ -708,7 +708,7 @@ func verifySQLite(path string) error {
 }
 
 func writeArchive(path string, set *capturedSet) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- Archive path is a fixed filename in the newly created private capture workspace; exclusive creation prevents replacement.
 	if err != nil {
 		return err
 	}
@@ -742,7 +742,7 @@ func writeArchive(path string, set *capturedSet) error {
 }
 
 func archiveFile(w *tar.Writer, name, path string, item BackupManifestFile) error {
-	file, err := os.Open(path)
+	file, err := os.Open(path) // #nosec G304 -- Callers pass the private SQLite copy or regular uploads from the validated manifest walk; no client-supplied filesystem path is accepted.
 	if err != nil {
 		return err
 	}
@@ -759,7 +759,7 @@ func writeTarEntry(w *tar.Writer, name string, size int64, source io.Reader) err
 }
 
 func verifyArchive(path string, set *capturedSet) error {
-	file, err := os.Open(path)
+	file, err := os.Open(path) // #nosec G304 -- Archive path is the generated backup.tar in the private capture workspace, never a client-supplied path.
 	if err != nil {
 		return err
 	}
@@ -791,7 +791,7 @@ func verifyArchive(path string, set *capturedSet) error {
 			return errors.New("unexpected backup member")
 		}
 		h := sha256.New()
-		n, err := io.Copy(h, reader)
+		n, err := io.Copy(h, reader) // #nosec G110 -- Uncompressed local tar reader is bounded by header.Size, already checked against the captured manifest file size; no decompression occurs.
 		if err != nil || n != item.SizeBytes || hex.EncodeToString(h.Sum(nil)) != item.SHA256 {
 			return errors.New("backup member checksum mismatch")
 		}
@@ -806,12 +806,12 @@ func encryptFile(ctx context.Context, sourcePath, destPath string, recipient age
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	source, err := os.Open(sourcePath)
+	source, err := os.Open(sourcePath) // #nosec G304 -- Source is the generated backup.tar in the private capture workspace, never a client-supplied path.
 	if err != nil {
 		return err
 	}
 	defer source.Close()
-	dest, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	dest, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- Destination is the fixed backup.age filename in the freshly created private scratch directory; exclusive creation prevents replacement.
 	if err != nil {
 		return err
 	}
@@ -845,7 +845,7 @@ func (r *contextReader) Read(p []byte) (int, error) {
 }
 
 func digestFile(path string) (int64, string, error) {
-	file, err := os.Open(path)
+	file, err := os.Open(path) // #nosec G304 -- Internal callers supply generated scratch files, verified published artifacts or regular uploads checked by listManifestFiles; paths are never request input.
 	if err != nil {
 		return 0, "", err
 	}

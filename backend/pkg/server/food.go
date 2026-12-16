@@ -289,5 +289,5 @@ func writeJSON(w http.ResponseWriter, v any) {
 func writeJSONStatus(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v) //nolint:errcheck
+	json.NewEncoder(w).Encode(v) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 }

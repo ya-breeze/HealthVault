@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -43,7 +44,10 @@ func (h *foodHandlers) servePhoto(w http.ResponseWriter, relPath string) {
 	defer f.Close() //nolint:errcheck
 
 	w.Header().Set("Content-Type", contentTypeForExt(extOf(relPath)))
-	io.Copy(w, f) //nolint:errcheck
+	// The response has started, so a read or write failure can only be logged.
+	if _, err := io.Copy(w, f); err != nil {
+		slog.Warn("photo response incomplete", "err", err, "path", relPath)
+	}
 }
 
 // MealPhoto handles GET /api/food/meals/{id}/photo, owner-scoped.

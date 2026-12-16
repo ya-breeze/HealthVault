@@ -272,7 +272,7 @@ func (h *foodHandlers) processRecognition(
 func buildPendingQuestionsLog(existingLog string, round int, questions []string) (string, error) {
 	var entries []database.ClarifyEntry
 	if existingLog != "" {
-		json.Unmarshal([]byte(existingLog), &entries) //nolint:errcheck
+		json.Unmarshal([]byte(existingLog), &entries) // #nosec G104 -- Historical clarification log decoding is best effort; malformed history must not block appending the next clarification round.
 	}
 	for _, q := range questions {
 		entries = append(entries, database.ClarifyEntry{Round: round, Question: q, Answer: ""})

@@ -8,11 +8,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/ya-breeze/healthvault/pkg/cfaccess"
+	"github.com/ya-breeze/healthvault/pkg/database"
 	"github.com/ya-breeze/kin-core/auth"
 	"github.com/ya-breeze/kin-core/authdb"
 	"github.com/ya-breeze/kin-core/cookies"
-	"github.com/ya-breeze/healthvault/pkg/cfaccess"
-	"github.com/ya-breeze/healthvault/pkg/database"
 	"gorm.io/gorm"
 )
 
@@ -57,7 +57,7 @@ func writeTooManyAttempts(w http.ResponseWriter, retryAfter time.Duration) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Retry-After", strconv.Itoa(ceilRetryAfter(retryAfter)))
 	w.WriteHeader(http.StatusTooManyRequests)
-	json.NewEncoder(w).Encode(map[string]any{ //nolint:errcheck
+	json.NewEncoder(w).Encode(map[string]any{ // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 		"error":               "too_many_attempts",
 		"retry_after_seconds": ceilRetryAfter(retryAfter),
 	})
@@ -145,7 +145,7 @@ func (h *authHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	cookies.SetAccessCookie(w, accessToken, 900, h.cookieCfg)
 	cookies.SetRefreshCookie(w, rt.Token, 365*24*3600, h.cookieCfg)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"}) //nolint:errcheck
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"}) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 }
 
 func (h *authHandlers) Logout(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +154,7 @@ func (h *authHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 		// Parse to get expiry for the blacklist entry; ignore errors (best-effort).
 		if claims, err := auth.ParseToken(tokenStr, h.jwtSecret); err == nil {
 			expiresAt := claims.RegisteredClaims.ExpiresAt.Time
-			authdb.BlacklistToken(h.db, tokenStr, expiresAt) //nolint:errcheck
+			authdb.BlacklistToken(h.db, tokenStr, expiresAt) // #nosec G104 -- Residual risk: if this best-effort write fails, logout still clears cookies and the access token stays valid for up to 15 minutes; behavior predates this gate.
 		}
 	}
 	// Revoking the refresh token is what would actually end the session: the
@@ -184,7 +184,7 @@ func (h *authHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 	// already-revoked token is not a failure the caller can act on, and logout
 	// must still clear the cookies either way.
 	if rtToken := cookies.GetRefreshToken(r); rtToken != "" {
-		authdb.RevokeRefreshToken(h.db, rtToken) //nolint:errcheck
+		authdb.RevokeRefreshToken(h.db, rtToken) // #nosec G104 -- Preserve documented best-effort logout (Idea181); browser refresh cookie is path-scoped away from logout.
 	}
 	cookies.ClearAuthCookies(w, h.cookieCfg)
 	w.WriteHeader(http.StatusNoContent)

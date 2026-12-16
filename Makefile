@@ -18,7 +18,7 @@ build:
 # pure functions (projection, crossing, horizon, BMI, band conversion) whose
 # edge cases are impractical to reach through Playwright; leaving it out of
 # `make test` meant nothing ever ran it.
-test: test-backend test-frontend test-android
+test: test-security test-backend test-frontend test-android
 
 test-backend:
 	@cd $(ROOT_DIR)/backend && go test -tags $(GO_TAGS) ./...
@@ -59,8 +59,29 @@ $(ROOT_DIR)e2e/node_modules/.install-stamp: $(ROOT_DIR)e2e/package-lock.json
 	@cd $(ROOT_DIR)e2e && npm ci
 	@touch $(ROOT_DIR)e2e/node_modules/.install-stamp
 
-lint: lint-android lint-e2e
+lint: security lint-android lint-e2e
 	@cd $(ROOT_DIR)/backend && go vet -tags $(GO_TAGS) ./...
+
+# Pinned tools run outside the application module graph. Go caches builds and
+# downloads; every invocation still fetches current vulnerability advisories.
+GOVULNCHECK_VERSION := v1.9.0
+GOSEC_VERSION := v2.30.0
+.PHONY: security security-go security-npm test-security
+security: security-go security-npm
+
+security-go:
+	@cd $(ROOT_DIR)backend && go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags $(GO_TAGS) ./...
+	@cd $(ROOT_DIR)backend && go run github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION) -tags $(GO_TAGS) ./...
+
+# E2E currently has only devDependencies: its production audit is deliberately
+# empty. Audit tooling separately when upgrading it; do not hide runtime findings.
+security-npm:
+	@cd $(ROOT_DIR)frontend && npm audit --omit=dev
+	@cd $(ROOT_DIR)e2e && npm audit --omit=dev
+
+# Exercise failure propagation without network access or installing scanners.
+test-security:
+	@cd $(ROOT_DIR) && python3 -m unittest discover -s tests/security -p 'test_*.py'
 
 # Same skip condition and reasoning as test-android above.
 lint-android:

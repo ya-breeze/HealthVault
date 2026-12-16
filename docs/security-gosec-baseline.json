@@ -1,0 +1,632 @@
+{
+  "source_revision": "a6c6c69",
+  "scanner": "gosec v2.30.0",
+  "build_tags": [
+    "sqlite_fts5"
+  ],
+  "initial_findings": [
+    {
+      "rule": "G118",
+      "file": "backend/pkg/backupapi/jobs.go",
+      "original_line": "149",
+      "decision": "accepted_intentional_lifecycle",
+      "reason": "Accepted durable jobs outlive the HTTP request; executeRunner enforces a 30-minute deadline and startup marks interrupted jobs failed."
+    },
+    {
+      "rule": "G202",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "598",
+      "decision": "accepted_false_positive",
+      "reason": "Table names come only from the two hardcoded identifiers above; no request or database value enters SQL syntax."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "848",
+      "decision": "accepted_false_positive",
+      "reason": "Internal callers supply generated scratch files, verified published artifacts or regular uploads checked by listManifestFiles; paths are never request input."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "814",
+      "decision": "accepted_false_positive",
+      "reason": "Destination is the fixed backup.age filename in the freshly created private scratch directory; exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "809",
+      "decision": "accepted_false_positive",
+      "reason": "Source is the generated backup.tar in the private capture workspace, never a client-supplied path."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "762",
+      "decision": "accepted_false_positive",
+      "reason": "Archive path is the generated backup.tar in the private capture workspace, never a client-supplied path."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "745",
+      "decision": "accepted_false_positive",
+      "reason": "Callers pass the private SQLite copy or regular uploads from the validated manifest walk; no client-supplied filesystem path is accepted."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "711",
+      "decision": "accepted_false_positive",
+      "reason": "Archive path is a fixed filename in the newly created private capture workspace; exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "515",
+      "decision": "accepted_false_positive",
+      "reason": "Destination is the fixed database.sqlite path in the private capture workspace; exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "384",
+      "decision": "accepted_false_positive",
+      "reason": "Only configured spool directories and their parents are opened for fsync; no HTTP path reaches this helper."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "316",
+      "decision": "accepted_false_positive",
+      "reason": "Source is the freshly encrypted backup.age in the private capture workspace; publication verifies its size and digest."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "194",
+      "decision": "accepted_false_positive",
+      "reason": "Archive member passed safeArchivePath and manifest checks; root is a fresh private drill directory and exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "130",
+      "decision": "accepted_false_positive",
+      "reason": "Archive is the fixed backup.tar file generated in the fresh private drill directory, never a requested destination."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "110",
+      "decision": "accepted_false_positive",
+      "reason": "Fixed backup.tar filename is under the fresh private drill directory; exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "100",
+      "decision": "accepted_false_positive",
+      "reason": "Reopens only the fixed backup.age file copied into the fresh private drill directory and verified against evidence."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "86",
+      "decision": "accepted_false_positive",
+      "reason": "Fixed backup.age filename is under the fresh private drill directory; exclusive creation prevents replacement."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "82",
+      "decision": "accepted_false_positive",
+      "reason": "ReadyFileID passed the UUID filename validator, spool is private and artifact was checked as a regular non-symlink file."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "48",
+      "decision": "accepted_false_positive",
+      "reason": "Marker name derives only from validated ReadyFileID in the private spool and was checked as a bounded regular non-symlink file."
+    },
+    {
+      "rule": "G110",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "794",
+      "decision": "accepted_false_positive",
+      "reason": "Uncompressed local tar reader is bounded by header.Size, already checked against the captured manifest file size; no decompression occurs."
+    },
+    {
+      "rule": "G302",
+      "file": "backend/pkg/backupapi/set.go",
+      "original_line": "115",
+      "decision": "accepted_false_positive",
+      "reason": "This is a directory: owner execute permission is required to traverse the private workspace; group and other have no access."
+    },
+    {
+      "rule": "G302",
+      "file": "backend/pkg/backupapi/restore.go",
+      "original_line": "70",
+      "decision": "accepted_false_positive",
+      "reason": "This is a directory: owner execute permission is required to traverse the private workspace; group and other have no access."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/import.go",
+      "original_line": "40",
+      "decision": "accepted",
+      "reason": "Best-effort deletion of a disposable downloaded reference archive; no application data is stored here."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/import.go",
+      "original_line": "45",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/import.go",
+      "original_line": "51",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/import.go",
+      "original_line": "56",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/off/import.go",
+      "original_line": "183",
+      "decision": "accepted",
+      "reason": "The operator-run import intentionally reads the selected local export file; this path is not accepted from an HTTP request."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "78",
+      "decision": "accepted",
+      "reason": "Schema inspection already failed on this read-only reference database; preserve that error while closing the handle."
+    },
+    {
+      "rule": "G202",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "149-155",
+      "decision": "accepted",
+      "reason": "saturatedFatSelect returns only fixed column text or empty text; search values remain SQL parameters."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "320",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "325",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "333",
+      "decision": "accepted",
+      "reason": "Preparing the import already failed; rollback is cleanup and the new build will not be promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "334",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "360",
+      "decision": "fixed",
+      "reason": "Handle prepared-statement close failure before committing or promoting the new reference database; discard the failed build."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "362",
+      "decision": "accepted",
+      "reason": "Commit already failed; close only cleans up an unpromoted reference build and preserves the commit error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "366",
+      "decision": "accepted",
+      "reason": "Index rebuilding already failed; close only cleans up the rejected build and preserves that error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "371",
+      "decision": "accepted",
+      "reason": "Validation already failed; close only cleans up the rejected build and preserves the validation error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "388",
+      "decision": "accepted",
+      "reason": "Discard only abandons an unpromoted reference build; statement cleanup cannot make it eligible for promotion."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "389",
+      "decision": "accepted",
+      "reason": "Discard never commits the build and the prior reference database stays untouched even if rollback reports an error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "390",
+      "decision": "accepted",
+      "reason": "Discard only closes an abandoned reference build; no successful write is acknowledged."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/off/off.go",
+      "original_line": "391",
+      "decision": "accepted",
+      "reason": "Discard removes only the unpromoted temporary reference database; deletion is best effort and never affects the active database."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/fdc.go",
+      "original_line": "50",
+      "decision": "accepted",
+      "reason": "Best-effort deletion of a disposable downloaded reference archive; no application data is stored here."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/fdc.go",
+      "original_line": "55",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/fdc.go",
+      "original_line": "61",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/fdc.go",
+      "original_line": "66",
+      "decision": "accepted",
+      "reason": "A download has already failed and this partial temporary file is discarded; preserve the download error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "77",
+      "decision": "accepted",
+      "reason": "Schema inspection already failed on this read-only reference database; preserve that error while closing the handle."
+    },
+    {
+      "rule": "G202",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "132-139",
+      "decision": "accepted",
+      "reason": "saturatedFatSelect returns only fixed column text or empty text; search values remain SQL parameters."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "262",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "267",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "275",
+      "decision": "accepted",
+      "reason": "Preparing the import already failed; rollback is cleanup and the new build will not be promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "276",
+      "decision": "accepted",
+      "reason": "Import setup already failed; close is cleanup and this incomplete reference build is never promoted."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "302",
+      "decision": "fixed",
+      "reason": "Handle prepared-statement close failure before committing or promoting the new reference database; discard the failed build."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "304",
+      "decision": "accepted",
+      "reason": "Commit already failed; close only cleans up an unpromoted reference build and preserves the commit error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "308",
+      "decision": "accepted",
+      "reason": "Index rebuilding already failed; close only cleans up the rejected build and preserves that error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "313",
+      "decision": "accepted",
+      "reason": "Validation already failed; close only cleans up the rejected build and preserves the validation error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "330",
+      "decision": "accepted",
+      "reason": "Discard only abandons an unpromoted reference build; statement cleanup cannot make it eligible for promotion."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "331",
+      "decision": "accepted",
+      "reason": "Discard never commits the build and the prior reference database stays untouched even if rollback reports an error."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "332",
+      "decision": "accepted",
+      "reason": "Discard only closes an abandoned reference build; no successful write is acknowledged."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/usda/usda.go",
+      "original_line": "333",
+      "decision": "accepted",
+      "reason": "Discard removes only the unpromoted temporary reference database; deletion is best effort and never affects the active database."
+    },
+    {
+      "rule": "G101",
+      "file": "backend/pkg/server/webhook.go",
+      "original_line": "19",
+      "decision": "accepted",
+      "reason": "This public HTTP header name is a protocol identifier, not a credential value."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/storage/photo.go",
+      "original_line": "131",
+      "decision": "accepted",
+      "reason": "Photo path comes from server-generated UUID ownership paths stored in the database, never a client filename."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/pkg/storage/photo.go",
+      "original_line": "122",
+      "decision": "accepted",
+      "reason": "Photo path comes from server-generated UUID ownership paths stored in the database, never a client filename."
+    },
+    {
+      "rule": "G306",
+      "file": "backend/pkg/storage/photo.go",
+      "original_line": "114",
+      "decision": "accepted",
+      "reason": "Photos intentionally allow the trusted runtime group to read; owner/group-only directories exclude other users."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_common.go",
+      "original_line": "89",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/food_upload.go",
+      "original_line": "275",
+      "decision": "accepted",
+      "reason": "Historical clarification log decoding is best effort; malformed history must not block appending the next clarification round."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/food_photo.go",
+      "original_line": "46",
+      "decision": "fixed",
+      "reason": "Log a failed or truncated photo response; a storage read error was previously invisible."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/food.go",
+      "original_line": "292",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth_cf_access.go",
+      "original_line": "121",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth_cf_access.go",
+      "original_line": "53",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth.go",
+      "original_line": "187",
+      "decision": "accepted",
+      "reason": "Preserve documented best-effort logout (Idea181); browser refresh cookie is path-scoped away from logout."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth.go",
+      "original_line": "157",
+      "decision": "accepted",
+      "reason": "Residual risk: if this best-effort write fails, logout still clears cookies and the access token stays valid for up to 15 minutes; behavior predates this gate."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth.go",
+      "original_line": "148",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/auth.go",
+      "original_line": "60-63",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "562",
+      "decision": "accepted",
+      "reason": "Record deletion already committed; photo removal is best effort and cannot roll it back."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "427-431",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "399",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "338",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "275",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "247-251",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/api.go",
+      "original_line": "182",
+      "decision": "accepted",
+      "reason": "Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding."
+    },
+    {
+      "rule": "G304",
+      "file": "backend/cmd/commands/cmdmcpconfig.go",
+      "original_line": "33",
+      "decision": "accepted",
+      "reason": "Local CLI output flag is chosen by the operator, never HTTP input."
+    },
+    {
+      "rule": "G112",
+      "file": "backend/pkg/server/server.go",
+      "original_line": "194",
+      "decision": "fixed",
+      "reason": "Set a 10-second ReadHeaderTimeout without imposing a short body/write deadline on streaming MCP."
+    },
+    {
+      "rule": "G110",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "89",
+      "decision": "fixed",
+      "reason": "Bound expanded Health Connect database to 512MiB using both ZIP header validation and a streaming max+1 limit."
+    },
+    {
+      "rule": "G306",
+      "file": "backend/cmd/commands/cmdmcpconfig.go",
+      "original_line": "59",
+      "decision": "fixed",
+      "reason": "Create new generated MCP configuration files with 0600 instead of 0644; existing operator files retain their permissions."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "96",
+      "decision": "accepted",
+      "reason": "Best-effort close/removal of discarded temporary files or post-import cleanup; failure cannot change the returned import result."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "94",
+      "decision": "fixed",
+      "reason": "Check successful temporary-file Close before reading or ingesting; return an error on failure."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "91",
+      "decision": "accepted",
+      "reason": "Best-effort close/removal of discarded temporary files or post-import cleanup; failure cannot change the returned import result."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "90",
+      "decision": "accepted",
+      "reason": "Best-effort close/removal of discarded temporary files or post-import cleanup; failure cannot change the returned import result."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "37",
+      "decision": "fixed",
+      "reason": "Check successful temporary-file Close before reading or ingesting; return an error on failure."
+    },
+    {
+      "rule": "G104",
+      "file": "backend/pkg/server/handler_import_hc.go",
+      "original_line": "34",
+      "decision": "accepted",
+      "reason": "Best-effort close/removal of discarded temporary files or post-import cleanup; failure cannot change the returned import result."
+    }
+  ]
+}

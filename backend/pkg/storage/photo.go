@@ -111,7 +111,7 @@ func (s *Store) Save(r io.Reader, maxBytes int64, userID uuid.UUID, ownerKind st
 	if err := os.MkdirAll(filepath.Dir(abs), 0o750); err != nil {
 		return "", fmt.Errorf("create photo dir: %w", err)
 	}
-	if err := os.WriteFile(abs, data, 0o640); err != nil {
+	if err := os.WriteFile(abs, data, 0o640); err != nil { // #nosec G306 -- Photos intentionally allow the trusted runtime group to read; owner/group-only directories exclude other users.
 		return "", fmt.Errorf("write photo: %w", err)
 	}
 	return rel, nil
@@ -119,7 +119,7 @@ func (s *Store) Save(r io.Reader, maxBytes int64, userID uuid.UUID, ownerKind st
 
 // Open returns a reader for a stored photo.
 func (s *Store) Open(rel string) (*os.File, error) {
-	f, err := os.Open(filepath.Join(s.root, rel)) //nolint:gosec // rel is server-generated
+	f, err := os.Open(filepath.Join(s.root, rel)) // #nosec G304 -- Photo path comes from server-generated UUID ownership paths stored in the database, never a client filename.
 	if err != nil {
 		return nil, fmt.Errorf("open photo: %w", err)
 	}
@@ -128,7 +128,7 @@ func (s *Store) Open(rel string) (*os.File, error) {
 
 // Read returns the bytes of a stored photo, for re-analysis and calibration runs.
 func (s *Store) Read(rel string) ([]byte, error) {
-	b, err := os.ReadFile(filepath.Join(s.root, rel)) //nolint:gosec // rel is server-generated
+	b, err := os.ReadFile(filepath.Join(s.root, rel)) // #nosec G304 -- Photo path comes from server-generated UUID ownership paths stored in the database, never a client filename.
 	if err != nil {
 		return nil, fmt.Errorf("read photo: %w", err)
 	}

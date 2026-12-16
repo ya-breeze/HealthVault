@@ -50,7 +50,7 @@ func parseCFAccessEmailMap(spec string) (map[string]string, error) {
 func writeUnknownIdentity(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
-	json.NewEncoder(w).Encode(map[string]string{"error": "unknown_identity"}) //nolint:errcheck
+	json.NewEncoder(w).Encode(map[string]string{"error": "unknown_identity"}) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 }
 
 // CFAccess exchanges a verified Cloudflare Access Assertion for the same
@@ -118,5 +118,5 @@ func (h *authHandlers) CFAccess(w http.ResponseWriter, r *http.Request) {
 	cookies.SetAccessCookie(w, accessToken, 900, h.cookieCfg)
 	cookies.SetRefreshCookie(w, rt.Token, 365*24*3600, h.cookieCfg)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"}) //nolint:errcheck
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"}) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 }

@@ -30,7 +30,7 @@ func CmdMCPConfig(logger *slog.Logger) *cobra.Command {
 
 			// Load existing file if present, so we can merge rather than overwrite.
 			var existing map[string]any
-			if data, err := os.ReadFile(output); err == nil {
+			if data, err := os.ReadFile(output); err == nil { // #nosec G304 -- Local CLI output flag is explicitly chosen by the operator, never HTTP input.
 				_ = json.Unmarshal(data, &existing)
 			}
 			if existing == nil {
@@ -56,7 +56,7 @@ func CmdMCPConfig(logger *slog.Logger) *cobra.Command {
 				return err
 			}
 
-			if err := os.WriteFile(output, b, 0o644); err != nil {
+			if err := os.WriteFile(output, b, 0o600); err != nil {
 				return fmt.Errorf("write %s: %w", output, err)
 			}
 			logger.Info("wrote MCP config", "path", output)

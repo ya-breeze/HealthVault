@@ -75,7 +75,7 @@ func Open(path string) (*Index, error) {
 	}
 	hasSaturatedFat, err := hasColumn(db, "off_foods", "saturated_fat")
 	if err != nil {
-		db.Close() //nolint:errcheck
+		db.Close() // #nosec G104 -- Schema inspection already failed on this read-only reference database; preserve that error while closing the handle.
 		return nil, fmt.Errorf("inspect off db schema: %w", err)
 	}
 	return &Index{db: db, path: path, hasSaturatedFat: hasSaturatedFat}, nil
@@ -146,9 +146,10 @@ func (i *Index) Search(name, brand string, limit int) ([]Food, error) {
 	if q == "" {
 		return nil, nil
 	}
+	// #nosec G202 -- saturatedFatSelect returns only fixed column text or empty text; search values remain SQL parameters.
 	rows, err := i.db.Query(`
 		SELECT f.code, f.product_name, f.brands,
-		       f.calories, f.protein, f.carbs, f.fat, f.sugar, f.sodium, f.fiber` + i.saturatedFatSelect() + `
+		       f.calories, f.protein, f.carbs, f.fat, f.sugar, f.sodium, f.fiber`+i.saturatedFatSelect()+`
 		FROM off_foods_fts fts
 		JOIN off_foods f ON f.rowid = fts.rowid
 		WHERE off_foods_fts MATCH ?
@@ -317,12 +318,12 @@ func NewBuilder(target string) (*Builder, error) {
 		return nil, fmt.Errorf("create off db: %w", err)
 	}
 	if _, err := db.Exec(schema); err != nil {
-		db.Close() //nolint:errcheck
+		db.Close() // #nosec G104 -- Import setup already failed; close is cleanup and this incomplete reference build is never promoted.
 		return nil, fmt.Errorf("create off schema (is the sqlite_fts5 build tag set?): %w", err)
 	}
 	tx, err := db.Begin()
 	if err != nil {
-		db.Close() //nolint:errcheck
+		db.Close() // #nosec G104 -- Import setup already failed; close is cleanup and this incomplete reference build is never promoted.
 		return nil, fmt.Errorf("begin off import: %w", err)
 	}
 	stmt, err := tx.Prepare(`
@@ -330,8 +331,8 @@ func NewBuilder(target string) (*Builder, error) {
 		  (code, product_name, brands, calories, protein, carbs, fat, sugar, sodium, fiber, saturated_fat)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
-		tx.Rollback() //nolint:errcheck
-		db.Close()    //nolint:errcheck
+		tx.Rollback() // #nosec G104 -- Preparing the import already failed; rollback is cleanup and the new build will not be promoted.
+		db.Close()    // #nosec G104 -- Import setup already failed; close is cleanup and this incomplete reference build is never promoted.
 		return nil, fmt.Errorf("prepare off insert: %w", err)
 	}
 	return &Builder{db: db, tx: tx, stmt: stmt, tmpPath: tmp, target: target}, nil
@@ -357,18 +358,21 @@ func (b *Builder) Add(f Food) error {
 func (b *Builder) Promote() (int, error) {
 	defer os.Remove(b.tmpPath) //nolint:errcheck
 
-	b.stmt.Close() //nolint:errcheck
+	if err := b.stmt.Close(); err != nil {
+		b.Discard()
+		return 0, fmt.Errorf("close off import statement: %w", err)
+	}
 	if err := b.tx.Commit(); err != nil {
-		b.db.Close() //nolint:errcheck
+		b.db.Close() // #nosec G104 -- Commit already failed; close only cleans up an unpromoted reference build and preserves the commit error.
 		return 0, fmt.Errorf("commit off import: %w", err)
 	}
 	if _, err := b.db.Exec(`INSERT INTO off_foods_fts(off_foods_fts) VALUES('rebuild')`); err != nil {
-		b.db.Close() //nolint:errcheck
+		b.db.Close() // #nosec G104 -- Index rebuilding already failed; close only cleans up the rejected build and preserves that error.
 		return 0, fmt.Errorf("build fts index: %w", err)
 	}
 	var n int
 	if err := b.db.QueryRow(`SELECT COUNT(*) FROM off_foods`).Scan(&n); err != nil {
-		b.db.Close() //nolint:errcheck
+		b.db.Close() // #nosec G104 -- Validation already failed; close only cleans up the rejected build and preserves the validation error.
 		return 0, fmt.Errorf("count imported rows: %w", err)
 	}
 	if err := b.db.Close(); err != nil {
@@ -385,8 +389,8 @@ func (b *Builder) Promote() (int, error) {
 
 // Discard abandons a build without promoting it.
 func (b *Builder) Discard() {
-	b.stmt.Close()       //nolint:errcheck
-	b.tx.Rollback()      //nolint:errcheck
-	b.db.Close()         //nolint:errcheck
-	os.Remove(b.tmpPath) //nolint:errcheck
+	b.stmt.Close()       // #nosec G104 -- Discard only abandons an unpromoted reference build; statement cleanup cannot make it eligible for promotion.
+	b.tx.Rollback()      // #nosec G104 -- Discard never commits the build and the prior reference database stays untouched even if rollback reports an error.
+	b.db.Close()         // #nosec G104 -- Discard only closes an abandoned reference build; no successful write is acknowledged.
+	os.Remove(b.tmpPath) // #nosec G104 -- Discard removes only the unpromoted temporary reference database; deletion is best effort and never affects the active database.
 }

@@ -179,7 +179,7 @@ func CreateRecordHandler(storage database.Storage) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		json.NewEncoder(w).Encode(record) //nolint:errcheck
+		json.NewEncoder(w).Encode(record) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 	}
 }
 
@@ -244,7 +244,7 @@ func meHandler(storage database.Storage) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{ //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]any{ // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 			"id":        user.ID,
 			"username":  user.Username,
 			"family_id": user.FamilyID,
@@ -272,7 +272,7 @@ func GetUserSettingsHandler(storage database.Storage) http.HandlerFunc {
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(settingsJSON)) //nolint:errcheck
+		w.Write([]byte(settingsJSON)) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 	}
 }
 
@@ -335,7 +335,7 @@ func PutUserSettingsHandler(storage database.Storage) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(body) //nolint:errcheck
+		w.Write(body) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 	}
 }
 
@@ -396,7 +396,7 @@ func DataHandler(storage database.Storage) http.HandlerFunc {
 			records = []map[string]any{}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(records) //nolint:errcheck
+		json.NewEncoder(w).Encode(records) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 	}
 }
 
@@ -424,7 +424,7 @@ func summaryHandler(storage database.Storage) http.HandlerFunc {
 		sleepSec, _ := storage.SummarySleepSeconds(targetUser.ID, tr)
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{ //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]any{ // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 			"steps":          steps,
 			"avg_heart_rate": avgHR,
 			"sleep_seconds":  sleepSec,
@@ -559,7 +559,7 @@ func DeleteRecordHandler(storage database.Storage, photos *photostorage.Store) h
 		}
 
 		if photoPath != "" && photos != nil {
-			photos.Remove(photoPath) //nolint:errcheck // best-effort; the row is already gone either way
+			photos.Remove(photoPath) // #nosec G104 -- Record deletion already committed; photo removal is best effort and cannot roll it back.
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}

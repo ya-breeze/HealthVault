@@ -45,7 +45,7 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 	if err != nil || !markerInfo.Mode().IsRegular() || markerInfo.Mode()&os.ModeSymlink != 0 || markerInfo.Size() < 1 || markerInfo.Size() > 4096 {
 		return nil, errors.New("backup ready marker unavailable")
 	}
-	markerBytes, err := os.ReadFile(markerPath)
+	markerBytes, err := os.ReadFile(markerPath) // #nosec G304 -- Marker name derives only from validated ReadyFileID in the private spool and was checked as a bounded regular non-symlink file.
 	if err != nil {
 		return nil, errors.New("backup ready marker unavailable")
 	}
@@ -67,7 +67,7 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 	if err != nil {
 		return nil, errors.New("restore drill workspace unavailable")
 	}
-	if err := os.Chmod(tmp, 0o700); err != nil {
+	if err := os.Chmod(tmp, 0o700); err != nil { // #nosec G302 -- This is a directory: owner execute permission is required to traverse the private workspace; group and other have no access.
 		_ = os.RemoveAll(tmp)
 		return nil, errors.New("restore drill workspace unavailable")
 	}
@@ -79,11 +79,11 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 	}()
 
 	cipherPath := filepath.Join(tmp, "backup.age")
-	remote, err := os.Open(artifactPath)
+	remote, err := os.Open(artifactPath) // #nosec G304 -- ReadyFileID passed the UUID filename validator, spool is private and artifact was checked as a regular non-symlink file.
 	if err != nil {
 		return nil, errors.New("backup artifact unavailable")
 	}
-	cipherFile, err := os.OpenFile(cipherPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	cipherFile, err := os.OpenFile(cipherPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- Fixed backup.age filename is under the fresh private drill directory; exclusive creation prevents replacement.
 	if err != nil {
 		_ = remote.Close()
 		return nil, errors.New("restore drill workspace unavailable")
@@ -97,7 +97,7 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 		return nil, errors.New("backup ciphertext verification failed")
 	}
 
-	cipherFile, err = os.Open(cipherPath)
+	cipherFile, err = os.Open(cipherPath) // #nosec G304 -- Reopens only the fixed backup.age file copied into the fresh private drill directory and verified against evidence.
 	if err != nil {
 		return nil, errors.New("backup ciphertext unavailable")
 	}
@@ -107,7 +107,7 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 		return nil, errors.New("backup decryption failed")
 	}
 	archivePath := filepath.Join(tmp, "backup.tar")
-	archiveFile, err := os.OpenFile(archivePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	archiveFile, err := os.OpenFile(archivePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- Fixed backup.tar filename is under the fresh private drill directory; exclusive creation prevents replacement.
 	if err != nil {
 		_ = cipherFile.Close()
 		return nil, errors.New("restore drill workspace unavailable")
@@ -127,7 +127,7 @@ func RestoreDrill(ctx context.Context, spoolDir string, evidence Evidence, ident
 }
 
 func verifyRestoredArchive(ctx context.Context, archivePath, root, expectedManifestHash string) (*RestoreReport, error) {
-	file, err := os.Open(archivePath)
+	file, err := os.Open(archivePath) // #nosec G304 -- Archive is the fixed backup.tar file generated in the fresh private drill directory, never a requested destination.
 	if err != nil {
 		return nil, errors.New("backup archive unavailable")
 	}
@@ -191,7 +191,7 @@ func verifyRestoredArchive(ctx context.Context, archivePath, root, expectedManif
 		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 			return nil, errors.New("restore drill workspace unavailable")
 		}
-		out, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		out, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- Archive member passed safeArchivePath and manifest checks; root is a fresh private drill directory and exclusive creation prevents replacement.
 		if err != nil {
 			return nil, errors.New("backup archive member could not be materialized")
 		}

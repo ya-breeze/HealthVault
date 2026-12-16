@@ -86,5 +86,5 @@ func parseAndIngest(
 	slog.Info(prefix+": done", "total_duration", time.Since(start), "user", user.Username)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(counts) //nolint:errcheck
+	json.NewEncoder(w).Encode(counts) // #nosec G104 -- Best-effort response write: a write failure means that the client is gone, and no value sent here is known to fail encoding.
 }

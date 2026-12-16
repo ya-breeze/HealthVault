@@ -1,6 +1,6 @@
 module github.com/ya-breeze/healthvault
 
-go 1.26.2
+go 1.26.12
 
 require (
 	filippo.io/age v1.2.1

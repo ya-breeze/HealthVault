@@ -146,7 +146,7 @@ func (s *Service) Create(ctx context.Context, key string, req Request) (JobRefer
 		newRow = existing
 	}
 	if wasCreated {
-		go s.run(jobID)
+		go s.run(jobID) // #nosec G118 -- Accepted durable jobs outlive the HTTP request; executeRunner enforces a 30-minute deadline and startup marks interrupted jobs failed.
 	}
 	return JobReference{ContractVersion: ContractVersion, JobID: newRow.ID, State: newRow.State,
 		StatusURL: "/internal/backups/v1/jobs/" + newRow.ID}, wasCreated, nil

@@ -3,6 +3,7 @@ backend/bin/
 *.db-shm
 *.db-wal
 node_modules/
+__pycache__/
 frontend/.next/
 frontend/out/
 .env

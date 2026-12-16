@@ -16,7 +16,7 @@ import (
 	"github.com/ya-breeze/healthvault/pkg/ingest"
 )
 
-const webhookTokenHeader = "X-HCW-Webhook-Token"
+const webhookTokenHeader = "X-HCW-Webhook-Token" // #nosec G101 -- This public HTTP header name is a protocol identifier, not a credential value.
 
 // requireWebhookToken rejects requests before the handler can inspect a user
 // or payload. An unset server token disables the endpoint.
