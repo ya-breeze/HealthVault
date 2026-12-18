@@ -29,21 +29,23 @@ func accessCookie(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return responseCookie(t, rec, cookies.AccessCookieName)
 }
 
-// Two tokens for one user inside the same second must differ. The library's
-// GenerateAccessToken makes them identical — claims of {UserID, FamilyID,
-// IssuedAt, ExpiresAt} at one-second resolution, signed deterministically —
-// which is what lets a blacklist entry for one session revoke another.
+// Two tokens for one user inside the same second must differ. The handlers mint
+// through kin-core's auth.GenerateAccessToken. Its claims carry one-second
+// timestamps and HS256 signs deterministically, so only the random jti that
+// kin-core v0.2.0 added keeps two tokens apart. RequireAuth's blacklist revokes
+// by token string, so identical tokens would let a logout revoke a new session.
+// This test guards against a kin-core version without that jti.
 func TestGenerateAccessToken_TokensMintedInTheSameSecondDiffer(t *testing.T) {
 	userID, familyID := uuid.New(), uuid.New()
 	secret := []byte("test-secret")
 
-	first, err := generateAccessToken(userID, &familyID, secret, 15*time.Minute)
+	first, err := auth.GenerateAccessToken(userID, &familyID, secret, 15*time.Minute)
 	if err != nil {
-		t.Fatalf("generateAccessToken (first): %v", err)
+		t.Fatalf("auth.GenerateAccessToken (first): %v", err)
 	}
-	second, err := generateAccessToken(userID, &familyID, secret, 15*time.Minute)
+	second, err := auth.GenerateAccessToken(userID, &familyID, secret, 15*time.Minute)
 	if err != nil {
-		t.Fatalf("generateAccessToken (second): %v", err)
+		t.Fatalf("auth.GenerateAccessToken (second): %v", err)
 	}
 
 	if first == second {
@@ -71,8 +73,8 @@ func TestGenerateAccessToken_TokensMintedInTheSameSecondDiffer(t *testing.T) {
 
 // The user-facing case: log out, then log straight back in. The second login's
 // token must not be the one logout revoked, or the new session 401s on every
-// request until the wall clock ticks into the next second — and cannot refresh
-// its way out, because Refresh mints from the same inputs.
+// request until the wall clock ticks into the next second. A refresh in that
+// second must also return a token that logout did not revoke.
 func TestLogin_AfterLogoutInTheSameSecondIsNotRevoked(t *testing.T) {
 	h, storage := newLoginTestHandlers(t)
 	username := "relogin-" + uuid.NewString()
@@ -128,5 +130,27 @@ func TestLogin_AfterLogoutInTheSameSecondIsNotRevoked(t *testing.T) {
 
 	if stillAccepted || revokedRec.Code != http.StatusUnauthorized {
 		t.Fatalf("the logged-out token was still accepted (status %d)", revokedRec.Code)
+	}
+
+	// Refresh, still inside the same second, must hand the new session a
+	// working token too, not reproduce the one logout revoked.
+	refreshed := doRefresh(h, responseCookie(t, second, cookies.RefreshCookieName))
+	if refreshed.Code != http.StatusNoContent {
+		t.Fatalf("refresh after re-login: expected 204, got %d", refreshed.Code)
+	}
+	refreshedToken := accessCookie(t, refreshed)
+	if refreshedToken == firstToken {
+		t.Fatal("refresh reissued the token logout just blacklisted")
+	}
+	refreshedReq := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
+	refreshedReq.AddCookie(&http.Cookie{Name: cookies.AccessCookieName, Value: refreshedToken})
+	refreshedRec := httptest.NewRecorder()
+	refreshedAuthorized := false
+	RequireAuth(h.jwtSecret, h.cookieCfg, h.db)(
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { refreshedAuthorized = true }),
+	).ServeHTTP(refreshedRec, refreshedReq)
+
+	if !refreshedAuthorized || refreshedRec.Code == http.StatusUnauthorized {
+		t.Fatalf("the refreshed token was rejected as revoked (status %d)", refreshedRec.Code)
 	}
 }

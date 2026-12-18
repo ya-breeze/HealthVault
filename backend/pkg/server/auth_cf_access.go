@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ya-breeze/kin-core/auth"
 	"github.com/ya-breeze/kin-core/authdb"
 	"github.com/ya-breeze/kin-core/cookies"
 	"gorm.io/gorm"
@@ -105,7 +106,7 @@ func (h *authHandlers) CFAccess(w http.ResponseWriter, r *http.Request) {
 	// signature check against Cloudflare's published keys rather than a
 	// bcrypt compare against a stored secret — the thing the limiter exists
 	// to protect.
-	accessToken, err := generateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
+	accessToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

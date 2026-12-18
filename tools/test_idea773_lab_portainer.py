@@ -28,7 +28,7 @@ class LabPortainerTests(unittest.TestCase):
         contexts = lab.contexts(REPO)
         self.assertIn("backend/go.mod", contexts["backend"])
         self.assertIn("backend/Dockerfile", contexts["backend"])
-        self.assertIn("backend/pkg/server/access_token.go", contexts["backend"])
+        self.assertIn("backend/pkg/server/auth.go", contexts["backend"])
         self.assertIn("backend/pkg/server/access_token_test.go", contexts["backend"])
         self.assertIn("frontend/package-lock.json", contexts["nginx"])
         self.assertIn("nginx/Dockerfile", contexts["nginx"])

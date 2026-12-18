@@ -84,6 +84,10 @@ rotation needed no changes at all. It skips the login limiter deliberately: that
 to slow down guessing against a static secret, and there is no secret here to guess — the gate is
 a signature check, not a bcrypt compare.
 
+> **Update (Idea 1618):** HealthVault's local `generateAccessToken` is gone. `Login`, `Refresh`
+> and this endpoint now call kin-core's `auth.GenerateAccessToken` (v0.2.1), which adds a random `jti` to
+> every token.
+
 The endpoint answers 404, not 401, while any of the team domain, the AUD tag, or the email map is
 unset — this is how the frontend tells "this deployment has no Access in front" apart from "your
 sign-in failed" without a separate probe endpoint, and it is what keeps the WIP stack, the e2e

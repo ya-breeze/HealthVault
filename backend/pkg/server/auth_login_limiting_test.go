@@ -130,10 +130,10 @@ func TestLogin_RefreshLogoutRequireAuthUnaffectedByConcurrentLockout(t *testing.
 	}
 
 	// Minted through the same helper the handlers use, so this exercises the
-	// token shape production actually issues (access_token.go).
-	accessToken, err := generateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
+	// token shape production actually issues (kin-core auth.GenerateAccessToken).
+	accessToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
-		t.Fatalf("generateAccessToken: %v", err)
+		t.Fatalf("auth.GenerateAccessToken: %v", err)
 	}
 	protected := RequireAuth(h.jwtSecret, h.cookieCfg, storage.DB())(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -146,9 +146,9 @@ func TestLogin_RefreshLogoutRequireAuthUnaffectedByConcurrentLockout(t *testing.
 		t.Fatalf("expected a RequireAuth-protected request to succeed despite the username's active lockout, got %d", protectedRec.Code)
 	}
 
-	logoutToken, err := generateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
+	logoutToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
-		t.Fatalf("generateAccessToken: %v", err)
+		t.Fatalf("auth.GenerateAccessToken: %v", err)
 	}
 	logoutReq := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
 	logoutReq.AddCookie(&http.Cookie{Name: cookies.AccessCookieName, Value: logoutToken})
