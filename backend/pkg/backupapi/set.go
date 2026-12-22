@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +41,11 @@ const (
 	ArchiveManifestName  = "manifest.json"
 	ArchiveDatabaseName  = "database.sqlite"
 	ArchiveUploadsPrefix = "uploads/"
+	// maxManifestBytes bounds the manifest that restore reads into memory. Capture
+	// applies the same limit, so a published backup is always restorable.
+	maxManifestBytes = 16 << 20
+	// manifestWarnBytes (12 MiB) leaves time to raise the limit before backups fail.
+	manifestWarnBytes = maxManifestBytes / 4 * 3
 )
 
 type SetRunner struct {
@@ -86,35 +93,35 @@ type capturedSet struct {
 // Run creates and durably publishes a verified encrypted project backup.
 // It leaves no plaintext outside a private temporary directory and returns
 // evidence only after the ready marker is atomically published.
-func (r *SetRunner) Run(ctx context.Context, _ Job) (evidence *Evidence, failure *Error) {
+func (r *SetRunner) Run(ctx context.Context, job Job) (evidence *Evidence, failure *Error) {
 	if r == nil || r.SpoolDir == "" || r.DatabasePath == "" || r.UploadsDir == "" || r.AgeRecipient == "" || r.EncryptionID == "" {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("a required backup setting is empty"))
 	}
 	if !safeEvidenceLabel(r.EncryptionID) {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("encryption id is not a safe label"))
 	}
 	if r.PersistentRoot != "" && !pathIsWithin(r.PersistentRoot, r.SpoolDir) {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("spool dir is not inside the persistent root"))
 	}
 	if pathsOverlap(r.SpoolDir, r.UploadsDir) {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("spool dir overlaps the uploads dir"))
 	}
 	if err := ensurePrivateSpool(r.SpoolDir); err != nil {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "spool", "storage_unconfigured", err)
 	}
 	if r.PersistentRoot != "" && !resolvedPathIsWithin(r.PersistentRoot, r.SpoolDir) {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("resolved spool dir is not inside the persistent root"))
 	}
 	if resolvedPathsOverlap(r.SpoolDir, r.UploadsDir) {
-		return nil, &Error{Code: "storage_unconfigured"}
+		return nil, r.fail(ctx, job, "config", "storage_unconfigured", errors.New("resolved spool dir overlaps the uploads dir"))
 	}
 	tmp, err := os.MkdirTemp("", "healthvault-backup-")
 	if err != nil {
-		return nil, &Error{Code: "snapshot_failed"}
+		return nil, r.fail(ctx, job, "scratch_dir", "snapshot_failed", err)
 	}
 	if err := os.Chmod(tmp, 0o700); err != nil { // #nosec G302 -- This is a directory: owner execute permission is required to traverse the private workspace; group and other have no access.
 		_ = os.RemoveAll(tmp)
-		return nil, &Error{Code: "snapshot_failed"}
+		return nil, r.fail(ctx, job, "scratch_chmod", "snapshot_failed", err)
 	}
 	defer func() {
 		remove := os.RemoveAll
@@ -124,6 +131,7 @@ func (r *SetRunner) Run(ctx context.Context, _ Job) (evidence *Evidence, failure
 		if err := remove(tmp); err != nil {
 			// A completed backup must not leave plaintext in local scratch.
 			evidence = nil
+			r.logFailure(job, "scratch_cleanup", err)
 			failure = &Error{Code: "internal"}
 		}
 	}() // exact, newly created private directory
@@ -131,33 +139,44 @@ func (r *SetRunner) Run(ctx context.Context, _ Job) (evidence *Evidence, failure
 	set, err := r.capture(ctx, tmp)
 	if err != nil {
 		code := "snapshot_failed"
+		phase := "capture"
 		var staged *stageError
 		if errors.As(err, &staged) {
 			code = staged.code
+			if staged.phase != "" {
+				phase = staged.phase
+			}
 		}
+		r.logFailure(job, phase, err)
 		return nil, failureForContext(ctx, code)
 	}
 	archivePath := set.archivePath
 
 	recipients, err := age.ParseRecipients(strings.NewReader(r.AgeRecipient + "\n"))
-	if err != nil || len(recipients) != 1 {
-		return nil, failureForContext(ctx, "encryption_failed")
+	if err == nil && len(recipients) != 1 {
+		err = errors.New("age recipient count is not 1")
+	}
+	if err != nil {
+		return nil, r.fail(ctx, job, "age_recipient", "encryption_failed", err)
 	}
 	cipherPath := filepath.Join(tmp, "backup.age")
 	if err := encryptFile(ctx, archivePath, cipherPath, recipients[0]); err != nil {
-		return nil, failureForContext(ctx, "encryption_failed")
+		return nil, r.fail(ctx, job, "encrypt", "encryption_failed", err)
 	}
 	cipherSize, cipherHash, err := digestFile(cipherPath)
-	if err != nil || cipherSize <= 0 {
-		return nil, failureForContext(ctx, "encryption_failed")
+	if err == nil && cipherSize <= 0 {
+		err = errors.New("empty ciphertext")
+	}
+	if err != nil {
+		return nil, r.fail(ctx, job, "cipher_digest", "encryption_failed", err)
 	}
 	fileID, err := uuid.NewRandom()
 	if err != nil {
-		return nil, failureForContext(ctx, "publish_failed")
+		return nil, r.fail(ctx, job, "file_id", "publish_failed", err)
 	}
 	readyFileID := fileID.String() + ".age"
 	if err := publishArtifact(ctx, r.SpoolDir, cipherPath, readyFileID, cipherSize, cipherHash); err != nil {
-		return nil, failureForContext(ctx, "publish_failed")
+		return nil, r.fail(ctx, job, "publish", "publish_failed", err)
 	}
 	return &Evidence{
 		BackupSetType:       "full",
@@ -389,11 +408,44 @@ func syncDirectory(path string) error {
 	return directory.Sync()
 }
 
-type stageError struct{ code string }
+type stageError struct {
+	code  string
+	phase string
+	cause error
+}
 
 func (e *stageError) Error() string { return e.code }
+func (e *stageError) Unwrap() error { return e.cause }
 
-func localVerificationFailure() error { return &stageError{code: "local_verification_failed"} }
+// causeText returns the original error text for the private process log. The API
+// keeps the bounded code only. Error texts name files and tables, never row content.
+func causeText(err error) string {
+	if err == nil {
+		return ""
+	}
+	var staged *stageError
+	if errors.As(err, &staged) && staged.cause != nil {
+		err = staged.cause
+	}
+	// Conversion and parse errors quote the rejected value, which can be health data.
+	return quotedText.ReplaceAllString(err.Error(), `"..."`)
+}
+
+var quotedText = regexp.MustCompile(`"(?:\\.|[^"\\])*"?`)
+
+func localVerificationFailure(phase string, cause error) error {
+	return &stageError{code: "local_verification_failed", phase: phase, cause: cause}
+}
+
+func (r *SetRunner) logFailure(job Job, phase string, err error) {
+	slog.Error("backup stage failed", "job_id", job.JobID, "phase", phase, "error", causeText(err))
+}
+
+// fail logs the cause and returns the bounded API failure.
+func (r *SetRunner) fail(ctx context.Context, job Job, phase, code string, err error) *Error {
+	r.logFailure(job, phase, err)
+	return failureForContext(ctx, code)
+}
 
 func failureForContext(ctx context.Context, fallback string) *Error {
 	if ctx.Err() != nil {
@@ -411,14 +463,14 @@ func (r *SetRunner) capture(ctx context.Context, tmp string) (*capturedSet, erro
 	}
 	dbCopy := filepath.Join(tmp, "database.sqlite")
 	if err := r.snapshot(ctx, r.DatabasePath, dbCopy); err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "snapshot", cause: err}
 	}
 	if err := os.Chmod(dbCopy, 0o600); err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "db_chmod", cause: err}
 	}
 	references, err := photoReferences(ctx, dbCopy)
 	if err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "photo_references", cause: err}
 	}
 	files, err := listManifestFiles("uploads", r.UploadsDir)
 	if errors.Is(err, os.ErrNotExist) && len(references) == 0 {
@@ -428,7 +480,7 @@ func (r *SetRunner) capture(ctx context.Context, tmp string) (*capturedSet, erro
 		err = nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "list_uploads", cause: err}
 	}
 	fileSet := make(map[string]struct{}, len(files))
 	for _, file := range files {
@@ -436,36 +488,37 @@ func (r *SetRunner) capture(ctx context.Context, tmp string) (*capturedSet, erro
 	}
 	for _, ref := range references {
 		if _, ok := fileSet[filepath.ToSlash(filepath.Join("uploads", ref))]; !ok {
-			return nil, fmt.Errorf("referenced upload missing")
+			return nil, &stageError{code: "snapshot_failed", phase: "missing_upload", cause: fmt.Errorf("referenced upload missing: %s", ref)}
 		}
 	}
 	dbEntry, err := manifestFor(ArchiveDatabaseName, dbCopy)
 	if err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "manifest_db", cause: err}
 	}
 	now := time.Now().UTC()
 	if r.Now != nil {
 		now = r.Now().UTC()
 	}
 	value := BackupManifest{FormatVersion: 1, CreatedAt: now, Database: dbEntry, Uploads: files}
-	encoded, err := json.Marshal(value)
+	encoded, err := marshalManifest(value)
 	if err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "manifest", cause: err}
 	}
+	warnLargeManifest(len(encoded), len(files))
 	digest := sha256.Sum256(encoded)
 	set := &capturedSet{databasePath: dbCopy, uploadsDir: r.UploadsDir, archivePath: filepath.Join(tmp, "backup.tar"), manifest: value,
 		manifestJSON: encoded, manifestHash: hex.EncodeToString(digest[:])}
 	if err := verifySQLite(dbCopy); err != nil {
-		return nil, localVerificationFailure()
+		return nil, localVerificationFailure("verify_sqlite", err)
 	}
 	if err := writeArchive(set.archivePath, set); err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "write_archive", cause: err}
 	}
 	if err := verifyArchive(set.archivePath, set); err != nil {
-		return nil, localVerificationFailure()
+		return nil, localVerificationFailure("verify_archive", err)
 	}
 	if err := os.Remove(dbCopy); err != nil {
-		return nil, err
+		return nil, &stageError{code: "snapshot_failed", phase: "remove_db_copy", cause: err}
 	}
 	return set, nil
 }
@@ -867,4 +920,24 @@ func safeEvidenceLabel(value string) bool {
 		return false
 	}
 	return true
+}
+
+func warnLargeManifest(manifestBytes, files int) {
+	if manifestBytes >= manifestWarnBytes {
+		slog.Warn("backup manifest is close to its size limit", "manifest_bytes", manifestBytes,
+			"limit_bytes", maxManifestBytes, "files", files)
+	}
+}
+
+// marshalManifest refuses a manifest that restore would refuse to read.
+func marshalManifest(manifest BackupManifest) ([]byte, error) {
+	encoded, err := json.Marshal(manifest)
+	if err != nil {
+		return nil, err
+	}
+	if len(encoded) > maxManifestBytes {
+		return nil, fmt.Errorf("backup manifest is %d bytes for %d files, limit is %d",
+			len(encoded), len(manifest.Uploads), maxManifestBytes)
+	}
+	return encoded, nil
 }

@@ -81,7 +81,7 @@ func FiberTargetHandler(storage database.Storage) http.HandlerFunc {
 			return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"settings_json"})}).Create(&row).Error
 		})
 		if err != nil {
-			http.Error(w, "save error", 500)
+			serverError(w, r, "save error", http.StatusInternalServerError, err)
 			return
 		}
 		writeJSON(w, map[string]any{"grams": resolved})

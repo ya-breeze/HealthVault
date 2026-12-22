@@ -45,7 +45,7 @@ func (h *foodHandlers) ClarifyMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if meal.Status != database.MealStatusPendingClarification {
@@ -56,7 +56,7 @@ func (h *foodHandlers) ClarifyMeal(w http.ResponseWriter, r *http.Request) {
 	var entries []database.ClarifyEntry
 	if meal.ClarifyLog != "" {
 		if err := json.Unmarshal([]byte(meal.ClarifyLog), &entries); err != nil {
-			http.Error(w, "corrupt clarify log", http.StatusInternalServerError)
+			serverError(w, r, "corrupt clarify log", http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -96,7 +96,7 @@ func (h *foodHandlers) ClarifyMeal(w http.ResponseWriter, r *http.Request) {
 
 	logBytes, err := json.Marshal(entries)
 	if err != nil {
-		http.Error(w, "encode error", http.StatusInternalServerError)
+		serverError(w, r, "encode error", http.StatusInternalServerError, err)
 		return
 	}
 	meal.ClarifyLog = string(logBytes)
@@ -128,7 +128,7 @@ func (h *foodHandlers) ClarifyMeal(w http.ResponseWriter, r *http.Request) {
 			"updated_at":    lease,
 		})
 	if claim.Error != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, claim.Error)
 		return
 	}
 	if claim.RowsAffected == 0 {
@@ -177,26 +177,28 @@ func (h *foodHandlers) ClarifyMeal(w http.ResponseWriter, r *http.Request) {
 		carryForwardPriorFields(priorItems, recognized.Items, displayLanguage)
 	}
 	if err != nil {
+		h.logAnalysisFailure("clarify", meal, err)
 		applied, failErr := h.failMeal(meal, lease)
 		if failErr != nil {
-			http.Error(w, "update error", http.StatusInternalServerError)
+			serverError(w, r, "update error", http.StatusInternalServerError, failErr)
 			return
 		}
 		result, reloadErr := h.reloadIfSuperseded(meal, applied)
-		writeReloadedMeal(w, result, reloadErr, http.StatusOK)
+		writeReloadedMeal(w, r, result, reloadErr, http.StatusOK)
 		return
 	}
 	applied := true
 	if err := h.processRecognition(ctx, meal, recognized, lease, false, displayLanguage, recent); err != nil {
+		h.logAnalysisFailure("clarify_persist", meal, err)
 		var failErr error
 		applied, failErr = h.failMeal(meal, lease)
 		if failErr != nil {
-			http.Error(w, "update error", http.StatusInternalServerError)
+			serverError(w, r, "update error", http.StatusInternalServerError, failErr)
 			return
 		}
 	}
 	result, reloadErr := h.reloadIfSuperseded(meal, applied)
-	writeReloadedMeal(w, result, reloadErr, http.StatusOK)
+	writeReloadedMeal(w, r, result, reloadErr, http.StatusOK)
 }
 
 // carryForwardPriorFields overwrites every recognized item's EstimatedProfile

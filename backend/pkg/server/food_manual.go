@@ -139,7 +139,7 @@ func (h *foodHandlers) CreateManualMeal(w http.ResponseWriter, r *http.Request) 
 		return tx.Create(&items).Error
 	})
 	if err != nil {
-		http.Error(w, "create error", http.StatusInternalServerError)
+		serverError(w, r, "create error", http.StatusInternalServerError, err)
 		return
 	}
 

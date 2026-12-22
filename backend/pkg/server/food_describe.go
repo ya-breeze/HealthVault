@@ -129,11 +129,11 @@ func (h *foodHandlers) CreateDescribedMeal(w http.ResponseWriter, r *http.Reques
 		Context     *database.MealCookingContext
 	}{description, name, req.LoggedAt, cookingContext})
 	if err != nil {
-		http.Error(w, "encode error", http.StatusInternalServerError)
+		serverError(w, r, "encode error", http.StatusInternalServerError, err)
 		return
 	}
 	fingerprint := fmt.Sprintf("%x", sha256.Sum256(input))
-	if requestID != "" && h.replayDescribedMeal(w, claims.UserID, requestID, fingerprint) {
+	if requestID != "" && h.replayDescribedMeal(w, r, claims.UserID, requestID, fingerprint) {
 		return
 	}
 	meal := database.FoodMeal{
@@ -152,10 +152,10 @@ func (h *foodHandlers) CreateDescribedMeal(w http.ResponseWriter, r *http.Reques
 	}
 	if err := h.storage.DB().Create(&meal).Error; err != nil {
 		// The unique index closes the concurrent first-insert race.
-		if requestID != "" && h.replayDescribedMeal(w, claims.UserID, requestID, fingerprint) {
+		if requestID != "" && h.replayDescribedMeal(w, r, claims.UserID, requestID, fingerprint) {
 			return
 		}
-		http.Error(w, "create error", http.StatusInternalServerError)
+		serverError(w, r, "create error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -163,21 +163,21 @@ func (h *foodHandlers) CreateDescribedMeal(w http.ResponseWriter, r *http.Reques
 	// token from the start — see analyzeMeal's doc comment (food_upload.go).
 	applied, failErr := h.analyzeDescribedMeal(r.Context(), &meal, meal.UpdatedAt)
 	if failErr != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, failErr)
 		return
 	}
 	result, err := h.reloadIfSuperseded(&meal, applied)
-	writeReloadedMeal(w, result, err, http.StatusCreated)
+	writeReloadedMeal(w, r, result, err, http.StatusCreated)
 }
 
-func (h *foodHandlers) replayDescribedMeal(w http.ResponseWriter, userID uuid.UUID, requestID, fingerprint string) bool {
+func (h *foodHandlers) replayDescribedMeal(w http.ResponseWriter, r *http.Request, userID uuid.UUID, requestID, fingerprint string) bool {
 	var meal database.FoodMeal
 	err := h.storage.DB().Unscoped().Where("user_id = ? AND request_id = ?", userID, requestID).First(&meal).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return false
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return true
 	}
 	if meal.DeletedAt.Valid || meal.RequestFingerprint != fingerprint {
@@ -185,7 +185,7 @@ func (h *foodHandlers) replayDescribedMeal(w http.ResponseWriter, userID uuid.UU
 		return true
 	}
 	owned, err := h.loadOwnedMeal(meal.ID, userID)
-	writeReloadedMeal(w, owned, err, http.StatusOK)
+	writeReloadedMeal(w, r, owned, err, http.StatusOK)
 	return true
 }
 
@@ -231,6 +231,7 @@ func (h *foodHandlers) analyzeDescribedMeal(ctx context.Context, meal *database.
 	ctx, cancel := context.WithTimeout(ctx, h.visionTimeout)
 	defer cancel()
 	if err := h.runDescribeAnalysis(ctx, meal, lease); err != nil {
+		h.logAnalysisFailure("analyze_description", meal, err)
 		return h.failMeal(meal, lease)
 	}
 	return true, nil

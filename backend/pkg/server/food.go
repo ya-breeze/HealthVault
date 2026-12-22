@@ -136,7 +136,7 @@ func (h *foodHandlers) Search(w http.ResponseWriter, r *http.Request) {
 	// translation. Found in PR review (Codex).
 	customFoods, err := h.customFoodsForUser(claims.UserID)
 	if err != nil {
-		http.Error(w, "search error", http.StatusInternalServerError)
+		serverError(w, r, "search error", http.StatusInternalServerError, err)
 		return
 	}
 	for _, custom := range customFoods {
@@ -181,7 +181,7 @@ func (h *foodHandlers) Search(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		default:
-			http.Error(w, "search error", http.StatusInternalServerError)
+			serverError(w, r, "search error", http.StatusInternalServerError, cacheErr)
 			return
 		}
 		if translatedQuery != "" && strings.EqualFold(strings.TrimSpace(translatedQuery), normalized) {
@@ -201,7 +201,7 @@ func (h *foodHandlers) Search(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, FoodSearchResponse{Results: []FoodSearchResult{}, USDAUnavailable: true})
 			return
 		}
-		http.Error(w, "search error", http.StatusInternalServerError)
+		serverError(w, r, "search error", http.StatusInternalServerError, err)
 		return
 	}
 

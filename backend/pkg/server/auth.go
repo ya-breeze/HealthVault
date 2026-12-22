@@ -114,7 +114,7 @@ func (h *authHandlers) Login(w http.ResponseWriter, r *http.Request) {
 			// without recording a failure, so a transient outage can't
 			// contribute toward locking out a legitimate account.
 			releaseAttempt(req.Username)
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			serverError(w, r, "internal error", http.StatusInternalServerError, err)
 			return
 		}
 		// Run the same bcrypt cost as a wrong-password 401 so an
@@ -134,12 +134,12 @@ func (h *authHandlers) Login(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	rt, err := authdb.CreateRefreshToken(h.db, user.ID, 365*24*time.Hour)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	cookies.SetAccessCookie(w, accessToken, 900, h.cookieCfg)
@@ -204,12 +204,12 @@ func (h *authHandlers) Refresh(w http.ResponseWriter, r *http.Request) {
 	// Load user to get FamilyID for the new access token.
 	user, err := h.storage.FindUserByID(newRT.UserID)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	accessToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	cookies.SetAccessCookie(w, accessToken, 900, h.cookieCfg)

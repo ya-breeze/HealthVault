@@ -519,6 +519,15 @@ func unknownToEmpty(s string) string {
 	return s
 }
 
+// APIError is a failed answer from the vision provider. Error() keeps the provider's
+// text for callers; log only Status, because the text can echo request content.
+type APIError struct {
+	Status int
+	text   string
+}
+
+func (e *APIError) Error() string { return e.text }
+
 func (c *OpenAIClient) call(ctx context.Context, messages []chatMessage, schemaName string, schema any) (*chatCompletionResponse, time.Duration, error) {
 	return c.callRequest(ctx, chatCompletionRequest{
 		Model:    c.Model,
@@ -568,10 +577,10 @@ func (c *OpenAIClient) callRequest(
 		return nil, latency, fmt.Errorf("unmarshal response: %w", err)
 	}
 	if parsed.Error != nil {
-		return nil, latency, fmt.Errorf("vision api error: %s", parsed.Error.Message)
+		return nil, latency, &APIError{Status: resp.StatusCode, text: "vision api error: " + parsed.Error.Message}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, latency, fmt.Errorf("vision api status %d: %s", resp.StatusCode, string(respBody))
+		return nil, latency, &APIError{Status: resp.StatusCode, text: fmt.Sprintf("vision api status %d: %s", resp.StatusCode, string(respBody))}
 	}
 	if len(parsed.Choices) == 0 {
 		return nil, latency, fmt.Errorf("vision api returned no choices")

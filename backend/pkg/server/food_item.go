@@ -264,7 +264,7 @@ func (h *foodHandlers) PatchMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if !editableMealStatus(meal.Status) {
@@ -582,7 +582,7 @@ func (h *foodHandlers) PatchMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, updated)
@@ -635,7 +635,7 @@ func (h *foodHandlers) CreateMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if !editableMealStatus(meal.Status) {
@@ -725,7 +725,7 @@ func (h *foodHandlers) CreateMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "create error", http.StatusInternalServerError)
+		serverError(w, r, "create error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSONStatus(w, http.StatusCreated, updated)
@@ -760,7 +760,7 @@ func (h *foodHandlers) DeleteMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if !editableMealStatus(meal.Status) {
@@ -777,7 +777,7 @@ func (h *foodHandlers) DeleteMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -797,7 +797,7 @@ func (h *foodHandlers) DeleteMealItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "delete error", http.StatusInternalServerError)
+		serverError(w, r, "delete error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, updated)

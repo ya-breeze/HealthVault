@@ -74,7 +74,7 @@ func (h *foodHandlers) CreateCustomFood(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "a custom food with this name already exists", http.StatusConflict)
 			return
 		}
-		http.Error(w, "create error", http.StatusInternalServerError)
+		serverError(w, r, "create error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSONStatus(w, http.StatusCreated, c)
@@ -90,7 +90,7 @@ func (h *foodHandlers) ListCustomFoods(w http.ResponseWriter, r *http.Request) {
 
 	foods, err := h.customFoodsForUser(claims.UserID)
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if foods == nil {
@@ -149,7 +149,7 @@ func (h *foodHandlers) UpdateCustomFood(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -189,7 +189,7 @@ func (h *foodHandlers) UpdateCustomFood(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "a custom food with this name already exists", http.StatusConflict)
 			return
 		}
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, c)
@@ -216,7 +216,7 @@ func (h *foodHandlers) DeleteCustomFood(w http.ResponseWriter, r *http.Request) 
 	res := h.storage.DB().Unscoped().
 		Where("id = ? AND user_id = ?", id, claims.UserID).Delete(&database.CustomFood{})
 	if res.Error != nil {
-		http.Error(w, "delete error", http.StatusInternalServerError)
+		serverError(w, r, "delete error", http.StatusInternalServerError, res.Error)
 		return
 	}
 	if res.RowsAffected == 0 {

@@ -207,6 +207,7 @@ func (s *Service) run(id string) {
 		updates["completed_at"] = completed
 	}
 	if failure != nil {
+		slog.Info("backup job finished", "job_id", id, "state", "failed", "code", failure.Code) // the failed stage logged the ERROR line
 		if !validJobError(failure.Code) {
 			failure = &Error{Code: "internal", Message: "backup job failed"}
 		}
@@ -225,8 +226,10 @@ func (s *Service) run(id string) {
 			}
 		}
 	}
+	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		finished := s.db.Model(&row{}).Where("id = ? AND state = ?", id, "running").Updates(updates)
+		lastErr = finished.Error
 		if finished.Error == nil && finished.RowsAffected == 1 {
 			return
 		}
@@ -237,12 +240,13 @@ func (s *Service) run(id string) {
 	}
 	// A failed SQLite write cannot be reported as success. The deployer will time
 	// out, and startup recovery marks the interrupted job failed after restart.
-	slog.Error("backup job terminal state could not be persisted", "job_id", id)
+	slog.Error("backup job terminal state could not be persisted", "job_id", id, "error", causeText(lastErr))
 }
 
 func (s *Service) executeRunner(job Job) (evidence *Evidence, failure *Error) {
 	defer func() {
 		if recover() != nil {
+			slog.Error("backup job panicked", "job_id", job.JobID, "panic_frames", panicFrames())
 			evidence = nil
 			failure = &Error{Code: "internal", Message: "backup job failed"}
 		}

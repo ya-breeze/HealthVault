@@ -61,7 +61,7 @@ func (h *foodHandlers) GetCompleteness(w http.ResponseWriter, r *http.Request) {
 	todayStr := database.LocalDate(time.Now(), loc)
 	todayDate, err := time.Parse("2006-01-02", todayStr)
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	yesterdayDate := todayDate.AddDate(0, 0, -1)

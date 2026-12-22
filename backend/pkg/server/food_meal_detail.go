@@ -53,7 +53,7 @@ func (h *foodHandlers) GetMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, meal)
@@ -85,7 +85,7 @@ func (h *foodHandlers) ConfirmMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	// Only pending_review makes sense to confirm: processing is a live or
@@ -170,12 +170,12 @@ func (h *foodHandlers) ConfirmMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, err)
 		return
 	}
 	current, loadErr := h.loadOwnedMeal(id, claims.UserID)
 	if loadErr != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, loadErr)
 		return
 	}
 	writeJSON(w, current)
@@ -324,13 +324,13 @@ func (h *foodHandlers) ListMeals(w http.ResponseWriter, r *http.Request) {
 
 	var meals []database.FoodMeal
 	if err := query.Find(&meals).Error; err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
 	canRepeat, err := h.repeatCapabilities(claims.UserID, meals, time.Now().UTC())
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	summaries := make([]MealSummary, len(meals))
@@ -384,7 +384,7 @@ func (h *foodHandlers) NeedsAttentionCount(w http.ResponseWriter, r *http.Reques
 
 	count, err := needsAttentionCount(h.storage.DB(), claims.UserID)
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -423,7 +423,7 @@ func (h *foodHandlers) PatchMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	if !editableMealStatus(meal.Status) {
@@ -466,7 +466,7 @@ func (h *foodHandlers) PatchMeal(w http.ResponseWriter, r *http.Request) {
 		Where("id = ? AND status IN ?", id, []string{database.MealStatusPendingReview, database.MealStatusConfirmed}).
 		Updates(updates)
 	if res.Error != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, res.Error)
 		return
 	}
 	if res.RowsAffected == 0 {
@@ -476,7 +476,7 @@ func (h *foodHandlers) PatchMeal(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := h.loadOwnedMeal(id, claims.UserID)
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, updated)

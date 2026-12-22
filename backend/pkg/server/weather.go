@@ -56,7 +56,7 @@ func WeatherLocationHandler(store *weather.Store) http.HandlerFunc {
 			if errors.Is(err, weather.ErrConflict) {
 				http.Error(w, "observation conflict", 409)
 			} else {
-				http.Error(w, "storage error", 500)
+				serverError(w, r, "storage error", http.StatusInternalServerError, err)
 			}
 			return
 		}
@@ -81,7 +81,7 @@ func WeatherHistoryHandler(store *weather.Store) http.HandlerFunc {
 		}
 		out, err := store.History(claims.UserID, FamilyIDFromCtx(r), from.UTC(), to.UTC())
 		if err != nil {
-			http.Error(w, "query error", 500)
+			serverError(w, r, "query error", http.StatusInternalServerError, err)
 			return
 		}
 		writeJSON(w, out)

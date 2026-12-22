@@ -107,7 +107,7 @@ func DiagnosticsHandler(storage database.Storage) http.HandlerFunc {
 		if r.Method == http.MethodGet {
 			events := []database.ClientDiagnosticEvent{}
 			if err := storage.DB().Where("user_id = ? AND received_at >= ?", claims.UserID, now.Add(-diagnosticRetention)).Order("received_at DESC, id DESC").Limit(100).Find(&events).Error; err != nil {
-				http.Error(w, "query error", 500)
+				serverError(w, r, "query error", http.StatusInternalServerError, err)
 				return
 			}
 			writeJSON(w, map[string]any{"events": events})
@@ -165,7 +165,7 @@ func DiagnosticsHandler(storage database.Storage) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			http.Error(w, "save error", 500)
+			serverError(w, r, "save error", http.StatusInternalServerError, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

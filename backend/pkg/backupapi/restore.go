@@ -135,7 +135,7 @@ func verifyRestoredArchive(ctx context.Context, archivePath, root, expectedManif
 	reader := tar.NewReader(file)
 
 	first, err := reader.Next()
-	if err != nil || first.Name != ArchiveManifestName || first.Typeflag != tar.TypeReg || first.Format != tar.FormatUSTAR || first.Size < 1 || first.Size > 4*1024*1024 {
+	if err != nil || first.Name != ArchiveManifestName || first.Typeflag != tar.TypeReg || first.Format != tar.FormatUSTAR || first.Size < 1 || first.Size > maxManifestBytes {
 		return nil, errors.New("backup manifest missing or invalid")
 	}
 	manifestBytes, err := io.ReadAll(io.LimitReader(reader, first.Size+1))

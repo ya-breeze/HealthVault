@@ -157,7 +157,7 @@ func (h *foodHandlers) Reanalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -244,7 +244,7 @@ func (h *foodHandlers) Reanalyze(w http.ResponseWriter, r *http.Request) {
 			"updated_at":    lease,
 		})
 	if claim.Error != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, claim.Error)
 		return
 	}
 	if claim.RowsAffected == 0 {
@@ -271,6 +271,7 @@ func (h *foodHandlers) Reanalyze(w http.ResponseWriter, r *http.Request) {
 		analysisErr = h.runExpertAnalysis(ctx, &meal, input.components, lease)
 	}
 	if analysisErr != nil {
+		h.logAnalysisFailure("reanalyze", &meal, analysisErr)
 		// Non-destructive failure: restore exactly what the claim overwrote.
 		// Items and aggregate were never touched — persistAnalysis's
 		// delete-and-replace only runs on a successful recognition — so the
@@ -286,7 +287,7 @@ func (h *foodHandlers) Reanalyze(w http.ResponseWriter, r *http.Request) {
 			// claiming a guarantee that no longer holds. RetryMeal's stale-
 			// processing recovery remains available once the vision timeout
 			// elapses.
-			http.Error(w, "reanalysis failed and the meal could not be restored to its prior state", http.StatusInternalServerError)
+			serverError(w, r, "reanalysis failed and the meal could not be restored to its prior state", http.StatusInternalServerError, revert.err)
 			return
 		}
 		if !revert.applied {

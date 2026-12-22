@@ -38,7 +38,7 @@ func (h *foodHandlers) RetryMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -75,7 +75,7 @@ func (h *foodHandlers) RetryMeal(w http.ResponseWriter, r *http.Request) {
 			"updated_at":    lease,
 		})
 	if claim.Error != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, claim.Error)
 		return
 	}
 	if claim.RowsAffected == 0 {
@@ -95,9 +95,9 @@ func (h *foodHandlers) RetryMeal(w http.ResponseWriter, r *http.Request) {
 		applied, failErr = h.analyzeDescribedMeal(r.Context(), &meal, lease)
 	}
 	if failErr != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, failErr)
 		return
 	}
 	result, err := h.reloadIfSuperseded(&meal, applied)
-	writeReloadedMeal(w, result, err, http.StatusOK)
+	writeReloadedMeal(w, r, result, err, http.StatusOK)
 }

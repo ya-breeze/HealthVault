@@ -65,14 +65,14 @@ func (h *foodHandlers) RecordFoodAdviceEngagement(w http.ResponseWriter, r *http
 		return
 	}
 	if err != nil {
-		http.Error(w, "engagement unavailable", http.StatusInternalServerError)
+		serverError(w, r, "engagement unavailable", http.StatusInternalServerError, err)
 		return
 	}
 
 	if err := recordFoodAdviceEngagement(
 		h.storage.DB(), claims.UserID, FamilyIDFromCtx(r), req.LoggedDay, qualifiedViewEvent, time.Now().UTC(),
 	); err != nil {
-		http.Error(w, "engagement unavailable", http.StatusInternalServerError)
+		serverError(w, r, "engagement unavailable", http.StatusInternalServerError, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

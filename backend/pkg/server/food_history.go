@@ -176,7 +176,7 @@ var errHistoryConflict = errors.New("meal history changed; reload and try again"
 var errHistoryIdentity = errors.New("history foods do not match; keep the new analysis")
 var errHistoryUnavailable = errors.New("meal cannot be repeated: every item needs usable nutrition and a positive weight; use a meal with 1 to 100 items")
 
-func (h *foodHandlers) historyError(w http.ResponseWriter, err error) {
+func (h *foodHandlers) historyError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, errHistoryUnavailable) || errors.Is(err, errHistoryIdentity):
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
@@ -185,7 +185,7 @@ func (h *foodHandlers) historyError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errHistoryConflict) || isBusySnapshot(err):
 		http.Error(w, errHistoryConflict.Error(), http.StatusConflict)
 	default:
-		http.Error(w, "history update error", http.StatusInternalServerError)
+		serverError(w, r, "history update error", http.StatusInternalServerError, err)
 	}
 }
 
@@ -212,7 +212,7 @@ func (h *foodHandlers) ResolveMealHistory(w http.ResponseWriter, r *http.Request
 	}
 	loc, err := h.callerTimezone(claims.UserID)
 	if err != nil {
-		h.historyError(w, err)
+		h.historyError(w, r, err)
 		return
 	}
 	now := time.Now().UTC()
@@ -277,12 +277,12 @@ func (h *foodHandlers) ResolveMealHistory(w http.ResponseWriter, r *http.Request
 		return tx.Model(&database.FoodMeal{}).Where("id = ?", id).Updates(map[string]any{"history_suggestion": nil}).Error
 	})
 	if err != nil {
-		h.historyError(w, err)
+		h.historyError(w, r, err)
 		return
 	}
 	meal, err := h.loadOwnedMeal(id, claims.UserID)
 	if err != nil {
-		h.historyError(w, err)
+		h.historyError(w, r, err)
 		return
 	}
 	writeJSON(w, meal)
@@ -314,12 +314,12 @@ func (h *foodHandlers) RepeatMeal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fingerprint := fmt.Sprintf("%x", sha256.Sum256([]byte("repeat:"+id.String())))
-	if h.replayDescribedMeal(w, claims.UserID, req.RequestID, fingerprint) {
+	if h.replayDescribedMeal(w, r, claims.UserID, req.RequestID, fingerprint) {
 		return
 	}
 	loc, err := h.callerTimezone(claims.UserID)
 	if err != nil {
-		h.historyError(w, err)
+		h.historyError(w, r, err)
 		return
 	}
 	now := time.Now().UTC()
@@ -361,10 +361,10 @@ func (h *foodHandlers) RepeatMeal(w http.ResponseWriter, r *http.Request) {
 		return tx.Model(&database.FoodMeal{}).Where("id = ?", meal.ID).Updates(map[string]any{"name": meal.Name, "cooking_context": historyContextJSON(meal.CookingContext)}).Error
 	})
 	if err != nil {
-		if h.replayDescribedMeal(w, claims.UserID, req.RequestID, fingerprint) {
+		if h.replayDescribedMeal(w, r, claims.UserID, req.RequestID, fingerprint) {
 			return
 		}
-		h.historyError(w, err)
+		h.historyError(w, r, err)
 		return
 	}
 	meal.SetHistoryVersion()

@@ -173,7 +173,7 @@ func CreateRecordHandler(storage database.Storage) http.HandlerFunc {
 				http.Error(w, "record already exists for this time", http.StatusConflict)
 				return
 			}
-			http.Error(w, "insert error", http.StatusInternalServerError)
+			serverError(w, r, "insert error", http.StatusInternalServerError, err)
 			return
 		}
 
@@ -267,7 +267,7 @@ func GetUserSettingsHandler(storage database.Storage) http.HandlerFunc {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				settingsJSON = "{}"
 			} else {
-				http.Error(w, "query error", http.StatusInternalServerError)
+				serverError(w, r, "query error", http.StatusInternalServerError, err)
 				return
 			}
 		}
@@ -319,7 +319,7 @@ func PutUserSettingsHandler(storage database.Storage) http.HandlerFunc {
 		// database.SettingsRawString.
 		oldSettingsJSON, err := storage.GetUserSettings(claims.UserID)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-			http.Error(w, "query error", http.StatusInternalServerError)
+			serverError(w, r, "query error", http.StatusInternalServerError, err)
 			return
 		}
 		timezoneChanged := database.SettingsRawString(oldSettingsJSON, "timezone") !=
@@ -331,7 +331,7 @@ func PutUserSettingsHandler(storage database.Storage) http.HandlerFunc {
 			err = storage.UpsertUserSettings(claims.UserID, familyID, string(body))
 		}
 		if err != nil {
-			http.Error(w, "save error", http.StatusInternalServerError)
+			serverError(w, r, "save error", http.StatusInternalServerError, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -372,7 +372,7 @@ func DataHandler(storage database.Storage) http.HandlerFunc {
 		if bucketParam := r.URL.Query().Get("bucket"); bucketParam != "" {
 			loc, err := resolveViewerTimezone(storage, targetUser.ID)
 			if err != nil {
-				http.Error(w, "query error", http.StatusInternalServerError)
+				serverError(w, r, "query error", http.StatusInternalServerError, err)
 				return
 			}
 			records, err = queryBucketed(storage, typeName, info, database.Bucket(bucketParam), loc, targetUser.ID, tr)
@@ -381,13 +381,13 @@ func DataHandler(storage database.Storage) http.HandlerFunc {
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
 				}
-				http.Error(w, "query error", http.StatusInternalServerError)
+				serverError(w, r, "query error", http.StatusInternalServerError, err)
 				return
 			}
 		} else {
 			records, err = storage.QueryRecords(info.table, info.timeCol, targetUser.ID, tr)
 			if err != nil {
-				http.Error(w, "query error", http.StatusInternalServerError)
+				serverError(w, r, "query error", http.StatusInternalServerError, err)
 				return
 			}
 		}
@@ -506,7 +506,7 @@ func DataTypesPresenceHandler(storage database.Storage) http.HandlerFunc {
 
 		presence, err := dataTypesPresence(storage.DB(), targetUser.ID)
 		if err != nil {
-			http.Error(w, "query error", http.StatusInternalServerError)
+			serverError(w, r, "query error", http.StatusInternalServerError, err)
 			return
 		}
 
@@ -554,7 +554,7 @@ func DeleteRecordHandler(storage database.Storage, photos *photostorage.Store) h
 				http.Error(w, "not found", http.StatusNotFound)
 				return
 			}
-			http.Error(w, "delete error", http.StatusInternalServerError)
+			serverError(w, r, "delete error", http.StatusInternalServerError, err)
 			return
 		}
 

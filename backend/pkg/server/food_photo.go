@@ -71,7 +71,7 @@ func (h *foodHandlers) MealPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	h.servePhoto(w, meal.PhotoPath)
@@ -98,7 +98,7 @@ func (h *foodHandlers) CalibrationSamplePhoto(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	h.servePhoto(w, sample.PhotoPath)

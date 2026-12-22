@@ -94,7 +94,7 @@ func (h *authHandlers) CFAccess(w http.ResponseWriter, r *http.Request) {
 	user, err := h.storage.FindUserByName(username)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			serverError(w, r, "internal error", http.StatusInternalServerError, err)
 			return
 		}
 		writeUnknownIdentity(w)
@@ -108,12 +108,12 @@ func (h *authHandlers) CFAccess(w http.ResponseWriter, r *http.Request) {
 	// to protect.
 	accessToken, err := auth.GenerateAccessToken(user.ID, &user.FamilyID, h.jwtSecret, 15*time.Minute)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	rt, err := authdb.CreateRefreshToken(h.db, user.ID, 365*24*time.Hour)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		serverError(w, r, "internal error", http.StatusInternalServerError, err)
 		return
 	}
 	cookies.SetAccessCookie(w, accessToken, 900, h.cookieCfg)

@@ -69,7 +69,7 @@ func parseAndIngest(
 		if errors.Is(dbErr, gorm.ErrRecordNotFound) {
 			http.Error(w, "user not found", http.StatusNotFound)
 		} else {
-			http.Error(w, "server error", http.StatusInternalServerError)
+			serverError(w, r, "server error", http.StatusInternalServerError, dbErr)
 		}
 		return
 	}

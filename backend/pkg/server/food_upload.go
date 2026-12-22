@@ -69,7 +69,7 @@ func (h *foodHandlers) CreateMeal(w http.ResponseWriter, r *http.Request) {
 	// package doc — so a traversal-shaped filename has nothing to reach.
 	relPath, err := h.photos.Save(file, h.maxUploadBytes, claims.UserID, photostorage.OwnerMeal, mealID)
 	if err != nil {
-		writeUploadError(w, err)
+		writeUploadError(w, r, err)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *foodHandlers) CreateMeal(w http.ResponseWriter, r *http.Request) {
 	meal.ID = mealID
 	meal.FamilyID = familyID
 	if err := h.storage.DB().Create(&meal).Error; err != nil {
-		http.Error(w, "create error", http.StatusInternalServerError)
+		serverError(w, r, "create error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -91,14 +91,14 @@ func (h *foodHandlers) CreateMeal(w http.ResponseWriter, r *http.Request) {
 	// token from the start — see analyzeMeal's doc comment.
 	applied, failErr := h.analyzeMeal(r.Context(), &meal, meal.UpdatedAt, hint)
 	if failErr != nil {
-		http.Error(w, "update error", http.StatusInternalServerError)
+		serverError(w, r, "update error", http.StatusInternalServerError, failErr)
 		return
 	}
 	result, err := h.reloadIfSuperseded(&meal, applied)
-	writeReloadedMeal(w, result, err, http.StatusCreated)
+	writeReloadedMeal(w, r, result, err, http.StatusCreated)
 }
 
-func writeUploadError(w http.ResponseWriter, err error) {
+func writeUploadError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, photostorage.ErrTooLarge):
 		http.Error(w, "upload exceeds maximum size", http.StatusRequestEntityTooLarge)
@@ -107,7 +107,7 @@ func writeUploadError(w http.ResponseWriter, err error) {
 	case errors.Is(err, photostorage.ErrUnsupportedFormat):
 		http.Error(w, "unsupported image format", http.StatusUnsupportedMediaType)
 	default:
-		http.Error(w, "upload error", http.StatusInternalServerError)
+		serverError(w, r, "upload error", http.StatusInternalServerError, err)
 	}
 }
 
@@ -144,6 +144,7 @@ func (h *foodHandlers) analyzeMeal(ctx context.Context, meal *database.FoodMeal,
 	ctx, cancel := context.WithTimeout(ctx, h.visionTimeout)
 	defer cancel()
 	if err := h.runAnalysis(ctx, meal, hint, lease, false); err != nil {
+		h.logAnalysisFailure("analyze", meal, err)
 		return h.failMeal(meal, lease)
 	}
 	return true, nil
@@ -171,13 +172,13 @@ func (h *foodHandlers) reloadIfSuperseded(meal *database.FoodMeal, applied bool)
 // reloadIfSuperseded error to the appropriate HTTP error: 404 if the meal no
 // longer exists (owner-scoped, so this also covers "someone else's meal now"
 // which can't actually happen here), 500 for any other reload failure.
-func writeReloadedMeal(w http.ResponseWriter, meal *database.FoodMeal, err error, successStatus int) {
+func writeReloadedMeal(w http.ResponseWriter, r *http.Request, meal *database.FoodMeal, err error, successStatus int) {
 	if errors.Is(err, database.ErrNotFound) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		serverError(w, r, "query error", http.StatusInternalServerError, err)
 		return
 	}
 	writeJSONStatus(w, successStatus, meal)

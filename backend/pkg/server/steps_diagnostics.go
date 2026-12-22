@@ -54,13 +54,13 @@ func StepsDiagnosticsHandler(storage database.Storage) http.HandlerFunc {
 			Where("user_id = ? AND start_time >= ? AND start_time <= ?", targetUser.ID, from, to).
 			Order("start_time, end_time").
 			Find(&rows).Error; err != nil {
-			http.Error(w, "query error", http.StatusInternalServerError)
+			serverError(w, r, "query error", http.StatusInternalServerError, err)
 			return
 		}
 
 		settingsJSON, err := storage.GetUserSettings(targetUser.ID)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-			http.Error(w, "query error", http.StatusInternalServerError)
+			serverError(w, r, "query error", http.StatusInternalServerError, err)
 			return
 		}
 		// ResolveTimezone falls back to UTC on a missing or invalid zone. When
