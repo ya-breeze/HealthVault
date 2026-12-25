@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -24,14 +26,18 @@ import (
 
 // requireBearerToken wraps h so that every request must carry
 // "Authorization: Bearer <token>". If token is empty the handler responds 503
-// (misconfigured) so the endpoint is never accidentally open.
+// (misconfigured) so the endpoint is never accidentally open. The comparison
+// runs in constant time over fixed-size digests, so its timing reveals neither
+// the token nor its length.
 func requireBearerToken(token string, h http.Handler) http.Handler {
+	expected := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token == "" {
 			http.Error(w, "MCP endpoint not configured", http.StatusServiceUnavailable)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer "+token {
+		presented := sha256.Sum256([]byte(r.Header.Get("Authorization")))
+		if subtle.ConstantTimeCompare(presented[:], expected[:]) != 1 {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
