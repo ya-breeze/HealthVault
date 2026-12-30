@@ -15,6 +15,7 @@ type Config struct {
 	MCPToken       string // required bearer token for /mcp; if empty, /mcp is disabled
 	PhoneMCPToken  string // separate private-tunnel credential for a fixed user
 	PhoneMCPUserID string // UUID; no caller-selected identity
+	AgentMCPToken  string // separate credential for home agents; same user and tools as the phone
 	WebhookToken   string // required X-HCW-Webhook-Token for /webhook; empty disables it
 	BackupAPIToken string // private project-owned backup API; if empty, job creation is disabled
 
@@ -64,6 +65,7 @@ func Load() (*Config, error) {
 		MCPToken:              viper.GetString("MCP_TOKEN"),
 		PhoneMCPToken:         viper.GetString("PHONE_MCP_TOKEN"),
 		PhoneMCPUserID:        viper.GetString("PHONE_MCP_USER_ID"),
+		AgentMCPToken:         viper.GetString("AGENT_MCP_TOKEN"),
 		WebhookToken:          viper.GetString("WEBHOOK_TOKEN"),
 		BackupAPIToken:        viper.GetString("BACKUP_API_TOKEN"),
 		BackupSpoolDir:        viper.GetString("BACKUP_SPOOL_DIR"),

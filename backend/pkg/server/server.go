@@ -30,14 +30,29 @@ import (
 // runs in constant time over fixed-size digests, so its timing reveals neither
 // the token nor its length.
 func requireBearerToken(token string, h http.Handler) http.Handler {
-	expected := sha256.Sum256([]byte("Bearer " + token))
+	return requireAnyBearerToken([]string{token}, h)
+}
+
+// requireAnyBearerToken accepts each configured token. It ignores empty ones, so
+// removing one client's token revokes only that client.
+func requireAnyBearerToken(tokens []string, h http.Handler) http.Handler {
+	var expected [][sha256.Size]byte
+	for _, token := range tokens {
+		if token != "" {
+			expected = append(expected, sha256.Sum256([]byte("Bearer "+token)))
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token == "" {
+		if len(expected) == 0 {
 			http.Error(w, "MCP endpoint not configured", http.StatusServiceUnavailable)
 			return
 		}
 		presented := sha256.Sum256([]byte(r.Header.Get("Authorization")))
-		if subtle.ConstantTimeCompare(presented[:], expected[:]) != 1 {
+		match := 0
+		for i := range expected {
+			match |= subtle.ConstantTimeCompare(presented[:], expected[i][:])
+		}
+		if match != 1 {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -191,7 +206,7 @@ func Run(ctx context.Context, logger *slog.Logger, cfg *config.Config, storage d
 	// If the token is empty the endpoint responds 503 so it is never accidentally open.
 	mcpHandler := mcpserver.Handler(storage)
 	r.PathPrefix("/mcp").Handler(requireBearerToken(cfg.MCPToken, mcpHandler))
-	r.Handle("/phone-mcp", fh.PhoneMCPHandler(cfg.PhoneMCPToken, cfg.PhoneMCPUserID, captureBarrier))
+	r.Handle("/phone-mcp", fh.PhoneMCPHandler(cfg.PhoneMCPToken, cfg.PhoneMCPUserID, captureBarrier, cfg.AgentMCPToken))
 
 	// Keep all HTTP operations mutually compatible with a backup capture. The
 	// backup runner takes the exclusive side while it snapshots SQLite and

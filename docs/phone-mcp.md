@@ -2,6 +2,8 @@
 
 Configure `HCW_PHONE_MCP_TOKEN` and `HCW_PHONE_MCP_USER_ID` in the backend environment. Use a distinct secret for the phone endpoint. Use the existing user's UUID, not the username. Leave both unset to disable `/phone-mcp`. Store managed credentials in Infisical and restrict runtime copies to their consumer.
 
+Set `HCW_AGENT_MCP_TOKEN` to give the owner's home agents, such as Claude, their own credential for the same endpoint, user and tools. Leave it unset to deny them. Remove one token and recreate the backend to revoke one client without affecting the other.
+
 Connect the private OpenAI Secure MCP Tunnel runtime to the backend's `/phone-mcp` URL. Inject the bearer header on the server side. Pass secret references rather than values in process arguments:
 
 ```sh

@@ -14,6 +14,8 @@ Add a separate, disabled-by-default `/phone-mcp` endpoint. Require a dedicated b
 
 Persist an optional description request ID and normalized fingerprint in the meal row. Enforce uniqueness per user, including deleted rows. Replay matching requests, reject conflicting reuse, and keep ordinary callers without IDs compatible. Bind clarification to its expected round and persisted question version and make confirmation replay return the existing meal.
 
+> **Update:** `HCW_AGENT_MCP_TOKEN` gives the owner's home agents a second, separately revocable token for the same endpoint, user and tools. They connect over private SSH, not through the OpenAI tunnel.
+
 ## Consequences
 
 One connection grants access to one user's meals. Sharing with multiple users requires a separate identity design. The runtime token must stay private. WIP uses a synthetic user; selecting a real production user and deploying on the VM require owner approval. Backup captures lock individual tool calls rather than long-lived MCP streams.

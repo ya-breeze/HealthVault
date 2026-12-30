@@ -241,6 +241,41 @@ func TestPhoneMCPAuthAndDisabledConfiguration(t *testing.T) {
 	}
 }
 
+func TestPhoneMCPClientTokensAreIndependent(t *testing.T) {
+	st := newFoodTestStorage(t)
+	userID, _ := seedFoodUser(t, st)
+	food := server.NewFoodHandlers(st, nil, t.TempDir())
+	for _, tc := range []struct {
+		name, phone, agent, auth string
+		ok                       bool
+	}{
+		{"phone", "phone-token", "agent-token", "Bearer phone-token", true},
+		{"agent", "phone-token", "agent-token", "Bearer agent-token", true},
+		{"wrong", "phone-token", "agent-token", "Bearer wrong", false},
+		{"agent revoked", "phone-token", "", "Bearer agent-token", false},
+		{"phone stays when agent revoked", "phone-token", "", "Bearer phone-token", true},
+		{"phone revoked", "", "agent-token", "Bearer phone-token", false},
+		{"agent stays when phone revoked", "", "agent-token", "Bearer agent-token", true},
+		{"empty bearer never matches a missing token", "phone-token", "", "Bearer ", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/phone-mcp", nil)
+			r.Header.Set("Authorization", tc.auth)
+			w := httptest.NewRecorder()
+			food.PhoneMCPHandler(tc.phone, userID.String(), nil, tc.agent).ServeHTTP(w, r)
+			if (w.Code != http.StatusUnauthorized) != tc.ok || w.Code == http.StatusServiceUnavailable {
+				t.Fatalf("got %d, want access %v", w.Code, tc.ok)
+			}
+		})
+	}
+	r := httptest.NewRequest(http.MethodPost, "/phone-mcp", nil)
+	w := httptest.NewRecorder()
+	food.PhoneMCPHandler("", userID.String(), nil, "").ServeHTTP(w, r)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("no tokens: got %d", w.Code)
+	}
+}
+
 func TestPhoneMCPBackupBarrierPerTool(t *testing.T) {
 	st := newFoodTestStorage(t)
 	userID, _ := seedFoodUser(t, st)

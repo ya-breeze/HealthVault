@@ -13,6 +13,7 @@ services:
       HCW_MCP_TOKEN: ${HCW_MCP_TOKEN:-}
       HCW_PHONE_MCP_TOKEN: ${HCW_PHONE_MCP_TOKEN:-}
       HCW_PHONE_MCP_USER_ID: ${HCW_PHONE_MCP_USER_ID:-}
+      HCW_AGENT_MCP_TOKEN: ${HCW_AGENT_MCP_TOKEN:-}
       # Empty disables the webhook instead of accepting unauthenticated payloads.
       HCW_WEBHOOK_TOKEN: ${HCW_WEBHOOK_TOKEN:-}
       # Cloudflare Access sign-in exchange (POST /api/auth/cf-access). All

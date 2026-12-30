@@ -140,9 +140,11 @@ func (h *foodHandlers) invokePhoneFood(ctx context.Context, claims *auth.Claims,
 
 // PhoneMCPHandler grants a private connection access to one configured UUID.
 // It never accepts a user selector or exposes the administrative MCP tools.
-func (h *foodHandlers) PhoneMCPHandler(token, userID string, barrier *sync.RWMutex) http.Handler {
+// Each client has its own token: the phone tunnel uses token, others use moreTokens.
+func (h *foodHandlers) PhoneMCPHandler(token, userID string, barrier *sync.RWMutex, moreTokens ...string) http.Handler {
 	id, err := uuid.Parse(userID)
-	if token == "" || err != nil || id == uuid.Nil {
+	tokens := append([]string{token}, moreTokens...)
+	if strings.Join(tokens, "") == "" || err != nil || id == uuid.Nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "phone MCP not configured", http.StatusServiceUnavailable)
 		})
@@ -264,7 +266,7 @@ func (h *foodHandlers) PhoneMCPHandler(token, userID string, barrier *sync.RWMut
 	h.addPhoneGoalsTool(s, id, barrier)
 	h.addPhoneHealthTools(s, id, barrier)
 	stream := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{Stateless: true})
-	return requireBearerToken(token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return requireAnyBearerToken(tokens, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 32*1024)
 		stream.ServeHTTP(w, r)
 	}))
