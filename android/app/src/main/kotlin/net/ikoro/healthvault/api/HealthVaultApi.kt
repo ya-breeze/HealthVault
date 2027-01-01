@@ -13,8 +13,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import net.ikoro.healthvault.store.AccessServiceToken
 import net.ikoro.healthvault.store.SecureStore
+import net.ikoro.healthvault.store.hasOriginOf
 import net.ikoro.healthvault.weather.WeatherObservation
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -110,19 +113,45 @@ class HealthVaultApi(
         }
     }
 
+    /** Replaces the stored token on one request, while the owner checks a new one or removes it. */
+    private class CandidateToken(val token: AccessServiceToken?)
+
+    /**
+     * A network interceptor, because it runs again for every redirect: OkHttp copies custom headers to
+     * the next host, and the token must reach only the server it belongs to.
+     */
+    private val serviceTokenInterceptor = Interceptor { chain ->
+        val request = chain.request()
+        val token = request.tag(CandidateToken::class.java).let { if (it == null) secureStore.serviceToken else it.token }
+            ?.takeIf { it.belongsTo(request.url) }
+            ?: return@Interceptor chain.proceed(request)
+        chain.proceed(
+            request.newBuilder()
+                .header("CF-Access-Client-Id", token.clientId)
+                .header("CF-Access-Client-Secret", token.clientSecret)
+                .build(),
+        )
+    }
+
     private fun buildClient(recoverAuth: Boolean): OkHttpClient {
         val builder = OkHttpClient.Builder().cookieJar(cookieJar)
             .addInterceptor(cookieJar.sessionGenerationInterceptor())
         if (recoverAuth) builder.addInterceptor(RefreshInterceptor { doRefresh() })
-        return builder.addInterceptor(observer).build()
+        return builder.addInterceptor(observer).addNetworkInterceptor(serviceTokenInterceptor).build()
     }
     private val plainClient = buildClient(false)
     private val client = buildClient(true)
 
-    fun login(serverUrl: String, username: String, password: String): ApiResult<Unit> {
+    fun login(
+        serverUrl: String,
+        username: String,
+        password: String,
+        serviceToken: AccessServiceToken? = secureStore.serviceToken,
+    ): ApiResult<Unit> {
         val body = json.encodeToString(LoginRequest(username, password)).toRequestBody(JSON_MEDIA_TYPE)
         val request = Request.Builder()
             .url(serverUrl.trimEnd('/') + "/api/auth/login")
+            .tag(CandidateToken::class.java, CandidateToken(serviceToken))
             .post(body)
             .build()
         return runCatching { plainClient.newCall(request).execute() }
@@ -130,6 +159,40 @@ class HealthVaultApi(
                 onSuccess = { response -> response.use { classify(it) {} } },
                 onFailure = { ApiResult.NetworkFailure(it) },
             )
+    }
+
+    /**
+     * True when Access gates the server and accepts [token], false when the server answers without one
+     * and so proves nothing about it.
+     *
+     * Asks for the web app's start page: an API path can't prove the token while an Access bypass
+     * covers `/api`.
+     */
+    fun checkServiceToken(token: AccessServiceToken): ApiResult<Boolean> {
+        val anonymous = requestStartPage(token.serverUrl, null)
+        if (anonymous !is ApiResult.AccessChallenge) return anonymous.failureOrNull() ?: ApiResult.Success(false)
+        return requestStartPage(token.serverUrl, token).failureOrNull() ?: ApiResult.Success(true)
+    }
+
+    /** Redirects stay unfollowed, so a redirect to the Access login is the refusal itself. */
+    private fun requestStartPage(serverUrl: String, token: AccessServiceToken?): ApiResult<Unit> {
+        val server = serverUrl.toHttpUrl()
+        val request = Request.Builder().url(server).tag(CandidateToken::class.java, CandidateToken(token)).get().build()
+        val noRedirects = plainClient.newBuilder().followRedirects(false).build()
+        return runCatching {
+            noRedirects.newCall(request).execute().use { response ->
+                val redirect = response.header("Location")?.let { response.request.url.resolve(it) }
+                when {
+                    redirect != null && isAccessHost(redirect.host) -> ApiResult.AccessChallenge
+                    // Access answers 403 when a policy refuses the token.
+                    response.code == 403 -> ApiResult.AccessChallenge
+                    response.isSuccessful -> ApiResult.Success(Unit)
+                    // Another origin, such as HTTP to HTTPS, can answer before Access checks the token.
+                    redirect != null && redirect.hasOriginOf(server) -> ApiResult.Success(Unit)
+                    else -> ApiResult.ServerError(response.code, "")
+                }
+            }
+        }.getOrElse { ApiResult.NetworkFailure(it) }
     }
 
     /** Used by RefreshInterceptor. Success here also rotates the stored refresh cookie, via [SessionCookieJar]. */

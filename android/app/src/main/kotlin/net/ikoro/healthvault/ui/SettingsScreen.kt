@@ -43,6 +43,8 @@ fun SettingsScreen(secureStore: SecureStore, api: net.ikoro.healthvault.api.Heal
             }
             FiberTargetSetting(api, secureStore)
             HorizontalDivider()
+            ServiceTokenSetting(api, secureStore)
+            HorizontalDivider()
             TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.diagnostics_title)) }
             HorizontalDivider()
             WeatherConsent(secureStore)

@@ -3,6 +3,9 @@
 ## Status
 Accepted
 
+> **Update (ADR-024):** The Android client now passes Cloudflare Access with a service token, so it
+> needs no Bypass policy on `/api/*`.
+
 ## Context and Problem Statement
 
 `POST /api/auth/login` has never had any rate limiting, lockout, or backoff — not in

@@ -58,7 +58,7 @@
     <string name="setup_sign_in">Войти</string>
     <string name="setup_error_invalid_credentials">Неверное имя пользователя или пароль.</string>
     <string name="setup_error_locked_out">Слишком много попыток. Повторите через %1$d с.</string>
-    <string name="setup_error_access_challenge">Cloudflare Access заблокировал API. Используйте адрес сервера в локальной сети.</string>
+    <string name="setup_error_access_challenge">Cloudflare Access заблокировал запрос. Проверьте сервисный токен.</string>
     <string name="setup_error_unreachable">Не удалось подключиться к серверу. Проверьте адрес и соединение.</string>
     <string name="setup_error_server">Ошибка сервера (%1$d). Попробуйте снова.</string>
 
@@ -69,7 +69,7 @@
 
     <!-- Причины неудачного обновления — см. комментарий в values/strings.xml. -->
     <string name="today_refresh_locked_out">Слишком много запросов. Повторите через %1$d с.</string>
-    <string name="today_refresh_access_challenge">Cloudflare Access заблокировал API. Используйте адрес сервера в локальной сети.</string>
+    <string name="today_refresh_access_challenge">Cloudflare Access заблокировал запрос. Проверьте сервисный токен.</string>
     <string name="today_refresh_unreachable">Не удалось подключиться к серверу. Проверьте соединение.</string>
     <string name="today_refresh_server">Ошибка сервера (%1$d). Не удалось обновить.</string>
     <string name="today_meal_count">Приёмов пищи: %1$d</string>
@@ -130,7 +130,7 @@
     <string name="diagnostics_recovered">Работа восстановлена</string>
     <string name="diagnostics_unauthenticated">Авторизация отклонена. Войди снова, если восстановление не помогло.</string>
     <string name="diagnostics_rate_limited">Слишком много запросов. Подожди перед повторной попыткой.</string>
-    <string name="diagnostics_access">Проверка доступа. Проверь адрес сервера.</string>
+    <string name="diagnostics_access">Проверка доступа. Проверьте адрес сервера и сервисный токен.</string>
     <string name="diagnostics_dns">Не удалось найти сервер. Проверь соединение.</string>
     <string name="diagnostics_timeout">Истекло время ожидания. Попробуй позже.</string>
     <string name="diagnostics_tls">Не удалось установить защищённое соединение. Проверь сертификат сервера.</string>
@@ -174,4 +174,17 @@
     <string name="diagnostics_provider_flex">Внешний экран</string>
     <string name="diagnostics_replacement_requested">Запрошена замена задания</string>
     <string name="diagnostics_stage_failed">Ошибка этапа</string>
+    <string name="service_token_title">Сервисный токен Cloudflare Access</string>
+    <string name="service_token_help">Нужен, если адрес сервера защищён Cloudflare Access. Для сервера без этой защиты оставьте оба поля пустыми.</string>
+    <string name="service_token_client_id">Client ID</string>
+    <string name="service_token_client_secret">Client secret</string>
+    <string name="service_token_secret_saved">Сохранён</string>
+    <string name="service_token_check_and_save">Проверить и сохранить</string>
+    <string name="service_token_saved">Токен принят и сохранён.</string>
+    <string name="service_token_not_needed">Этому серверу сервисный токен не нужен. Ничего не сохранено.</string>
+    <string name="service_token_removed">Токен удалён.</string>
+    <string name="service_token_incomplete">Введите и client ID, и client secret.</string>
+    <string name="service_token_invalid_characters">В client ID или client secret есть недопустимый символ.</string>
+    <string name="service_token_rejected">Cloudflare Access отклонил этот токен. Сохранённый токен не изменился.</string>
+    <string name="service_token_check_failed">Сервер вернул ошибку (HTTP %1$d). Сохранённый токен не изменился.</string>
 </resources>

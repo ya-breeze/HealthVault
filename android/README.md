@@ -87,17 +87,19 @@ and the widget's pure state mapping. See ADR-014 for what they do and don't cove
 On first run, the app asks for a server URL, username, and password, and validates them with a
 real login call.
 
-- **The production LAN hostname, `https://healthvault.lan.ikoro.in`:** is the supported target for
-  release builds. The LAN proxy presents a publicly trusted certificate and routes the hostname to
-  HealthVault without a Cloudflare Access challenge. It is reachable only from the trusted LAN.
+- **The production LAN hostname, `https://healthvault.lan.ikoro.in`:** works in release builds. The
+  LAN proxy presents a publicly trusted certificate and routes the hostname to HealthVault without a
+  Cloudflare Access challenge. It is reachable only from the trusted LAN.
 - **A direct LAN stack, e.g. `http://192.168.1.54:8892`:** works out of the box in a **debug** build
   only — `app/src/debug/res/xml/network_security_config.xml` permits cleartext HTTP there. A
   release build enforces HTTPS everywhere (`app/src/main/res/xml/network_security_config.xml`).
-- **A public hostname behind Cloudflare Access (e.g. `https://healthvault.ikoro.in`):** is not a
-  supported target for this version of the app. Cloudflare Access must continue to gate every
-  public `ikoro.in` route, while this cookie-only client has no Access service-token flow. An Access
-  challenge is reported distinctly rather than as invalid credentials. **Use the LAN HTTPS
-  hostname; do not add a Bypass policy for `/api/*`.**
+- **A public hostname behind Cloudflare Access, `https://healthvault.ikoro.in`:** needs a Cloudflare
+  Access service token. Each phone has its own token. Enter the client ID and the client secret on
+  the setup screen, or later in **Settings → Cloudflare Access service token**. The app saves a
+  token only when the server needs one and Access accepts it. HealthVault's own sign-in still applies. The app sends
+  the token only to the server it was saved for, and keeps it in encrypted storage. Sign-out keeps
+  the token. To cut off a lost phone, revoke its token in Cloudflare. See
+  `docs/adr/ADR-024-android-access-service-token.md`.
 
 ## What this app deliberately does not do
 

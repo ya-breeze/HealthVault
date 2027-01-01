@@ -25,6 +25,7 @@ private const val KEY_SERVER_URL = "server_url"
 private const val KEY_USERNAME = "username"
 private const val KEY_PASSWORD = "password"
 private const val KEY_COOKIES = "cookies"
+private const val KEY_SERVICE_TOKEN = "service_token"
 private const val KEY_SNAPSHOT = "snapshot"
 private const val KEY_REFRESH_FAILED = "refresh_failed"
 private const val KEY_NEXT_REFRESH_AT = "next_refresh_at"
@@ -97,6 +98,24 @@ class SecureStore(private val prefs: SharedPreferences) {
             commitOrThrow(prefs.edit().putString(KEY_PASSWORD, value), "password")
         }
 
+    /**
+     * Belongs to the device and the server, not to the signed-in account, so sign-out keeps it like
+     * [serverUrl]. To cut off a lost phone, revoke its token in Cloudflare.
+     */
+    var serviceToken: AccessServiceToken?
+        get() = prefs.getString(KEY_SERVICE_TOKEN, null)?.let {
+            runCatching { json.decodeFromString<AccessServiceToken>(it) }.getOrNull()
+        }
+        set(value) {
+            commitOrThrow(prefs.edit().putServiceToken(value), "service token")
+        }
+
+    /** The phone can hold a token for another server, for example after sign-in to a LAN address. */
+    fun serviceTokenFor(server: String?): AccessServiceToken? = serviceToken?.takeIf { it.serverUrl == server }
+
+    private fun SharedPreferences.Editor.putServiceToken(value: AccessServiceToken?) =
+        if (value == null) remove(KEY_SERVICE_TOKEN) else putString(KEY_SERVICE_TOKEN, json.encodeToString(value))
+
     val refreshFailed: Boolean
         get() = prefs.getBoolean(KEY_REFRESH_FAILED, false)
 
@@ -133,13 +152,19 @@ class SecureStore(private val prefs: SharedPreferences) {
     }
 
     /** Installs a newly authenticated session and invalidates writes from requests for the old one. */
-    fun saveSession(serverUrl: String, username: String, password: String) {
+    fun saveSession(
+        serverUrl: String,
+        username: String,
+        password: String,
+        serviceToken: AccessServiceToken? = this.serviceToken,
+    ) {
         synchronized(refreshStateLock) {
             commitOrThrow(
                 prefs.edit()
                     .putString(KEY_SERVER_URL, serverUrl)
                     .putString(KEY_USERNAME, username)
                     .putString(KEY_PASSWORD, password)
+                    .putServiceToken(serviceToken)
                     .putLong(KEY_SESSION_GENERATION, sessionGeneration + 1)
                     .remove(KEY_SNAPSHOT)
                     .remove(KEY_REFRESH_FAILED)
@@ -190,6 +215,7 @@ class SecureStore(private val prefs: SharedPreferences) {
      * Sign-out: clears credentials, cookies and the cached snapshot.
      * `serverUrl` is intentionally kept — it is the address the widget and
      * the setup screen should keep pointing at, not part of the session.
+     * [serviceToken] stays for the same reason.
      *
      * Committed, not applied: a dropped removal would restore the credentials
      * on the next launch, which is the opposite of what was asked for.

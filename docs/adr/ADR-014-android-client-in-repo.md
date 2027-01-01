@@ -9,6 +9,9 @@ Accepted
 > still has no automated device coverage. See `android-delivery.json` and
 > `docs/specs/idea-735-android-play-delivery.md`.
 
+> **Update (ADR-024):** The client is no longer LAN-only. It passes Cloudflare Access on the public
+> hostname with a service token, without a Bypass policy.
+
 ## Context and Problem Statement
 
 `GET /api/summary/today` (`backend/pkg/server/summary_today.go`) and the login hardening in

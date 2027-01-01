@@ -11,6 +11,9 @@ internal sealed class RawOutcome {
     data class ServerError(val code: Int, val body: String) : RawOutcome()
 }
 
+internal fun isAccessHost(host: String): Boolean =
+    host == "cloudflareaccess.com" || host.endsWith(".cloudflareaccess.com")
+
 /**
  * Pure classification of an HTTP response's shape into a [RawOutcome] —
  * split out from HealthVaultApi so it needs no OkHttpClient/MockWebServer to
@@ -30,8 +33,7 @@ internal fun classifyRawResponse(
     retryAfterHeader: String?,
 ): RawOutcome {
     val htmlCanBeAnAccessChallenge = code in 200..399 || code == 401 || code == 403
-    val isAccessHost = finalUrlHost == "cloudflareaccess.com" || finalUrlHost.endsWith(".cloudflareaccess.com")
-    val looksLikeAccessChallenge = isAccessHost ||
+    val looksLikeAccessChallenge = isAccessHost(finalUrlHost) ||
         (htmlCanBeAnAccessChallenge &&
             contentType?.contains("text/html", ignoreCase = true) == true &&
             body.contains("<html", ignoreCase = true))

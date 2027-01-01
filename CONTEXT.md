@@ -246,6 +246,10 @@ _Avoid_: Forecast, prediction line
 The signed JWT Cloudflare Access attaches as the `Cf-Access-Jwt-Assertion` header once its policy has approved a Google sign-in. Verified by `backend/pkg/cfaccess` against Cloudflare's own published JWKS (RS256, issuer/audience pinned, `exp`/`nbf` checked) — never trusted on the strength of the header's mere presence, since the backend is also reachable directly on the LAN, bypassing Cloudflare, where any header is attacker-set. See ADR-012.
 _Avoid_: Access token (ambiguous with HealthVault's own `kin_access` JWT), Cf-Access header
 
+**Access Service Token**:
+A client ID and client secret that let one phone pass Cloudflare Access without a Google sign-in. Cloudflare checks it; HealthVault's own sign-in still applies. See ADR-024.
+_Avoid_: Access token (ambiguous with HealthVault's own `kin_access` JWT)
+
 **Access Identity Map**:
 The `HCW_CF_ACCESS_EMAIL_MAP` setting (`email:username`, comma-separated, shaped like `HCW_SEED_USERS`) that authorizes a verified Access Assertion's email to sign in as a specific HealthVault user. An email that verifies but is absent from the map is refused (403), rather than auto-provisioning an account — widening the Cloudflare Access policy, a different system, never silently creates a HealthVault user. See ADR-012.
 _Avoid_: Email map alone (ambiguous outside this context), user mapping

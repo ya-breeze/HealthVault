@@ -58,7 +58,7 @@
     <string name="setup_sign_in">Sign in</string>
     <string name="setup_error_invalid_credentials">Wrong username or password.</string>
     <string name="setup_error_locked_out">Too many attempts. Try again in %1$ds.</string>
-    <string name="setup_error_access_challenge">Cloudflare Access blocked the API. Use the LAN server address.</string>
+    <string name="setup_error_access_challenge">Cloudflare Access blocked the request. Check the service token.</string>
     <string name="setup_error_unreachable">Couldn\'t reach that server. Check the URL and your connection.</string>
     <string name="setup_error_server">Server error (%1$d). Try again.</string>
 
@@ -72,7 +72,7 @@
          need three different reactions, and none of them means "signed out" —
          that case signs the app out instead of showing a message here. -->
     <string name="today_refresh_locked_out">Too many requests. Try again in %1$ds.</string>
-    <string name="today_refresh_access_challenge">Cloudflare Access blocked the API. Use the LAN server address.</string>
+    <string name="today_refresh_access_challenge">Cloudflare Access blocked the request. Check the service token.</string>
     <string name="today_refresh_unreachable">Couldn\'t reach the server. Check your connection.</string>
     <string name="today_refresh_server">Server error (%1$d). Couldn\'t refresh.</string>
     <string name="today_meal_count">%1$d meals logged</string>
@@ -134,7 +134,7 @@
     <string name="diagnostics_recovered">Connection restored</string>
     <string name="diagnostics_unauthenticated">Authorization rejected; sign in again if recovery fails.</string>
     <string name="diagnostics_rate_limited">Too many requests; wait before retrying.</string>
-    <string name="diagnostics_access">Access challenge; check the server address.</string>
+    <string name="diagnostics_access">Access challenge; check the server address and the service token.</string>
     <string name="diagnostics_dns">Server name could not be resolved; check the network.</string>
     <string name="diagnostics_timeout">Request timed out; try again later.</string>
     <string name="diagnostics_tls">Secure connection failed; check the server certificate.</string>
@@ -178,4 +178,17 @@
     <string name="diagnostics_provider_flex">Flex Window</string>
     <string name="diagnostics_replacement_requested">Work replacement requested</string>
     <string name="diagnostics_stage_failed">Stage failed</string>
+    <string name="service_token_title">Cloudflare Access service token</string>
+    <string name="service_token_help">Needed when Cloudflare Access protects the server address. Leave both fields empty for a server without it.</string>
+    <string name="service_token_client_id">Client ID</string>
+    <string name="service_token_client_secret">Client secret</string>
+    <string name="service_token_secret_saved">Saved</string>
+    <string name="service_token_check_and_save">Check and save</string>
+    <string name="service_token_saved">Token accepted and saved.</string>
+    <string name="service_token_not_needed">This server does not need a service token. Nothing was saved.</string>
+    <string name="service_token_removed">Token removed.</string>
+    <string name="service_token_incomplete">Enter both the client ID and the client secret.</string>
+    <string name="service_token_invalid_characters">The client ID or the client secret has a character that is not allowed.</string>
+    <string name="service_token_rejected">Cloudflare Access refused this token. The saved token did not change.</string>
+    <string name="service_token_check_failed">The server returned an error (HTTP %1$d). The saved token did not change.</string>
 </resources>

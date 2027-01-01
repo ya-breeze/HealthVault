@@ -72,12 +72,15 @@ class SessionCookieJar(private val secureStore: SecureStore) : CookieJar {
         secureStore.loadCookies().map { it.toCookie() }.toMutableList()
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (cookies.isEmpty()) return
+        // Access answers a service token with its own session cookies. Every request carries the
+        // token, so storing them would only cost a disk write and outlive a revoked token.
+        val sessionCookies = cookies.filterNot { it.name.startsWith("CF_") }
+        if (sessionCookies.isEmpty()) return
         synchronized(lock) {
             val generation = requestGeneration.get()
             if (generation != null && !secureStore.isCurrentSession(generation)) return
             val updated = storedCookies.toMutableList()
-            for (cookie in cookies) {
+            for (cookie in sessionCookies) {
                 updated.removeAll { existing ->
                     existing.name == cookie.name && existing.domain == cookie.domain && existing.path == cookie.path
                 }
